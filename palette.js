@@ -21,7 +21,7 @@ function paletteCommands(){
     {g:'Crear',t:'Nuevo lugar',i:'pin',fn:()=>createItem('text','fi',fichaFolder(/lugar/i),null,null,'place')},
     {g:'Crear',t:'Nuevo objeto o símbolo',i:'gem',fn:()=>createItem('text','fi',fichaFolder(/nota|objeto/i),null,null,'object')},
     {g:'Crear',t:'Plantilla de estructura (tres actos, viaje del héroe…)',i:'cols',fn:openStructure},
-    {g:'Herramientas',t:'Revisar con Claude',i:'spark',fn:()=>{if(S.ui.side!=='claude')setSide('claude')}},
+    {g:'Herramientas',t:'Revisar con IA (Claude o Gemini)',i:'spark',fn:()=>{if(S.ui.side!=='claude')setSide('claude')}},
     {g:'Herramientas',t:'Buscar dentro del texto',i:'search',k:'Ctrl F',fn:openSearch},
     {g:'Herramientas',t:'Mostrar u ocultar la ficha de la escena',i:'panel',fn:()=>setSide('insp')},
     {g:'Herramientas',t:'Mostrar u ocultar el archivador',i:'menu',k:'Ctrl \\',fn:()=>{S.ui.binder=!S.ui.binder;render({keepCenter:true})}},

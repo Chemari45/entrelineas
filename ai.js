@@ -1,16 +1,26 @@
 'use strict';
-/* Claude como corrector y editor de estilo. La clave se guarda solo en este dispositivo. */
+/* Claude o Gemini como corrector y editor de estilo. Las claves se guardan solo en este dispositivo. */
 
 const MODELS={
-  'claude-sonnet-5-5':{name:'Claude Sonnet 5.5',note:'Recomendado para estilo',inp:2,out:10},
-  'claude-haiku-5-5':{name:'Claude Haiku 5.5',note:'Rápido y barato, para corregir',inp:0.10,out:0.50}
+  'claude-sonnet-5-5':{p:'claude',name:'Claude Sonnet 5.5',note:'Recomendado para estilo',inp:2,out:10},
+  'claude-haiku-5-5':{p:'claude',name:'Claude Haiku 5.5',note:'Rápido y barato, para corregir',inp:0.10,out:0.50},
+  'gemini-3.8-flash':{p:'gemini',name:'Gemini 3.8 Flash',note:'El más capaz de los gratuitos'},
+  'gemini-3.5-flash-lite':{p:'gemini',name:'Gemini 3.5 Flash-Lite',note:'Más rápido, para corregir'}
 };
+const PROV={claude:{name:'Claude',def:'claude-sonnet-5-5',key:'key',pref:'model'},gemini:{name:'Gemini',def:'gemini-3.8-flash',key:'gkey',pref:'gmodel'}};
+const aiProv=()=>Pref.get('provider','claude')==='gemini'?'gemini':'claude';
 const TIPOS={ortografia:'Ortografía',puntuacion:'Puntuación',gramatica:'Gramática',estilo:'Estilo',observacion:'Observación'};
 const AUTO=['ortografia','puntuacion','gramatica'];
 S.ai={mode:'ambas',scope:'all',busy:false,results:[],item:null,msg:'',cost:0,selText:'',ctl:null};
 
-const AIKEY={get:()=>Pref.get('key',''),set:v=>Pref.set('key',v),clear:()=>Pref.del('key')};
-const aiModel=()=>MODELS[Pref.get('model','')]?Pref.get('model',''):'claude-sonnet-5-5';
+const AIKEY={get:()=>Pref.get(PROV[aiProv()].key,''),set:v=>Pref.set(PROV[aiProv()].key,v),clear:()=>Pref.del(PROV[aiProv()].key)};
+const aiModel=()=>{const P=PROV[aiProv()],m=Pref.get(P.pref,'');return MODELS[m]&&MODELS[m].p===aiProv()?m:P.def};
+const GSCHEMA={type:'OBJECT',properties:{propuestas:{type:'ARRAY',items:{type:'OBJECT',properties:{
+  original:{type:'STRING',description:'Fragmento EXACTO copiado del texto, lo más corto posible pero inequívoco, dentro de un solo párrafo.'},
+  reemplazo:{type:'STRING',description:'Cómo quedaría el fragmento. Vacío si es solo una observación.'},
+  tipo:{type:'STRING',enum:Object.keys(TIPOS)},
+  motivo:{type:'STRING',description:'Una frase breve y concreta en español.'}},
+  required:['original','reemplazo','tipo','motivo']}}},required:['propuestas']};
 
 const TOOL={
   name:'propuestas',
@@ -41,22 +51,28 @@ Cuando propongas un cambio de estilo, que sea mínimo y conserve el significado 
     ambas:'\n\nTAREA: corrección y edición de estilo. Primero lo que es error (ortografía, puntuación, gramática); después lo que es mejorable en estilo (repeticiones, muletillas, tópicos, ritmo, claridad).'
   };
   const notes=(styleNotes||'').trim();
-  return base+modos[mode]+(notes?'\n\nNotas del autor sobre su estilo (respétalas y úsalas como criterio):\n'+notes:'')+'\n\nResponde siempre llamando a la herramienta "propuestas". Máximo 40 propuestas por fragmento, ordenadas según aparecen en el texto.';
+  const fin=aiProv()==='gemini'
+    ?'\n\nResponde únicamente con un objeto JSON con la clave "propuestas" (lista de propuestas). Máximo 40 propuestas por fragmento, ordenadas según aparecen en el texto.'
+    :'\n\nResponde siempre llamando a la herramienta "propuestas". Máximo 40 propuestas por fragmento, ordenadas según aparecen en el texto.';
+  return base+modos[mode]+(notes?'\n\nNotas del autor sobre su estilo (respétalas y úsalas como criterio):\n'+notes:'')+fin;
 }
 
-class AIError extends Error{constructor(status,msg){super(msg);this.status=status}}
+class AIError extends Error{constructor(status,msg,prov){super(msg);this.status=status;this.prov=prov||aiProv()}}
 function aiErrorText(e){
   if(e.name==='AbortError')return 'Revisión cancelada.';
+  const P=PROV[e.prov||aiProv()].name;
   if(e instanceof AIError){
-    if(e.status===401)return 'La clave no es válida. Revísala en Ajustes de Claude.';
+    if(e.status===401||(e.prov==='gemini'&&e.status===400&&/api key/i.test(e.message||'')))return 'La clave no es válida. Revísala en los ajustes de '+P+'.';
     if(e.status===403)return 'Esa clave no tiene permiso para usar este modelo.';
-    if(e.status===429)return 'Demasiadas peticiones seguidas. Espera un minuto y vuelve a intentarlo.';
+    if(e.status===429)return e.prov==='gemini'?'Has llegado al límite de uso gratuito de Gemini (por minuto o por día). Espera un poco o prueba con el otro modelo.':'Demasiadas peticiones seguidas. Espera un minuto y vuelve a intentarlo.';
     if(e.status===400&&/credit|balance/i.test(e.message||''))return 'Tu cuenta de la API no tiene saldo. Añade crédito en console.anthropic.com.';
-    if(e.status>=500)return 'El servicio de Claude está saturado. Inténtalo de nuevo en un momento.';
-    return 'Error de Claude ('+e.status+'): '+(e.message||'sin detalle');
+    if(e.status===404&&e.prov==='gemini')return 'Google no reconoce ese modelo. Prueba con el otro en los ajustes.';
+    if(e.status>=500)return 'El servicio de '+P+' está saturado. Inténtalo de nuevo en un momento.';
+    return 'Error de '+P+' ('+e.status+'): '+(e.message||'sin detalle');
   }
+  if(e instanceof SyntaxError)return P+' ha devuelto una respuesta que no he podido leer. Inténtalo otra vez o con un fragmento más corto.';
   if(!navigator.onLine)return 'Sin conexión a internet.';
-  return 'No se pudo contactar con Claude. Comprueba la conexión.';
+  return 'No se pudo contactar con '+P+'. Comprueba la conexión.';
 }
 async function callClaude(system,user,signal){
   const r=await fetch('https://api.anthropic.com/v1/messages',{
@@ -64,11 +80,35 @@ async function callClaude(system,user,signal){
     headers:{'content-type':'application/json','x-api-key':AIKEY.get(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:aiModel(),max_tokens:8000,system,messages:[{role:'user',content:user}],tools:[TOOL],tool_choice:{type:'tool',name:'propuestas'}})
   });
-  if(!r.ok){let m='';try{const j=await r.json();m=(j.error&&j.error.message)||''}catch(e){}throw new AIError(r.status,m)}
+  if(!r.ok){let m='';try{const j=await r.json();m=(j.error&&j.error.message)||''}catch(e){}throw new AIError(r.status,m,'claude')}
   const j=await r.json();
   const tu=(j.content||[]).find(c=>c.type==='tool_use');
   return {proposals:(tu&&tu.input&&Array.isArray(tu.input.propuestas)?tu.input.propuestas:[]),usage:j.usage||{},truncated:j.stop_reason==='max_tokens'};
 }
+async function callGemini(system,user,signal){
+  const model=aiModel();
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+    method:'POST',signal,
+    headers:{'content-type':'application/json','x-goog-api-key':AIKEY.get()},
+    body:JSON.stringify({
+      systemInstruction:{parts:[{text:system}]},
+      contents:[{role:'user',parts:[{text:user}]}],
+      generationConfig:{responseMimeType:'application/json',responseSchema:GSCHEMA,temperature:0.2,maxOutputTokens:16384}})
+  });
+  if(!r.ok){let m='';try{const j=await r.json();m=(j.error&&j.error.message)||''}catch(e){}throw new AIError(r.status,m,'gemini')}
+  const j=await r.json();
+  const cand=(j.candidates||[])[0];
+  if(!cand||!cand.content){
+    const why=(j.promptFeedback&&j.promptFeedback.blockReason)||(cand&&cand.finishReason)||'';
+    throw new AIError(422,'Gemini no ha devuelto texto'+(why?' ('+why+')':'')+'.','gemini');
+  }
+  let txt=(cand.content.parts||[]).map(p=>p.text||'').join('').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+  const data=txt?JSON.parse(txt):{};
+  const u=j.usageMetadata||{};
+  return {proposals:Array.isArray(data.propuestas)?data.propuestas:[],usage:{input_tokens:u.promptTokenCount||0,output_tokens:u.candidatesTokenCount||0},truncated:cand.finishReason==='MAX_TOKENS'};
+}
+const callAI=(system,user,signal)=>aiProv()==='gemini'?callGemini(system,user,signal):callClaude(system,user,signal);
+
 function chunkParagraphs(paras,maxWords=2200){
   const chunks=[];let cur=[],w=0;
   for(const p of paras){
@@ -91,6 +131,10 @@ async function runReview(){
   await flushSave();
   const paras=A.scope==='sel'&&A.selText.trim()?A.selText.replace(/\r/g,'').split(/\n+/).filter(t=>t.trim()):editorParagraphs();
   if(!paras.length){A.msg='No hay texto que revisar.';renderSide();return}
+  if(aiProv()==='gemini'&&!Pref.get('gok',false)){
+    if(!await ask('Con la capa gratuita de Gemini, Google puede usar lo que envíes para mejorar sus productos (así lo indica su página de precios). Se enviará el texto que vas a revisar. No uses este motor con textos que no quieras compartir. ¿Continuar?','Continuar'))return;
+    Pref.set('gok',true);
+  }
   const chunks=chunkParagraphs(paras);
   A.busy=true;A.msg='';A.results=[];A.item=it.id;A.cost=0;A.ctl=new AbortController();
   renderSide();
@@ -100,10 +144,10 @@ async function runReview(){
     for(let i=0;i<chunks.length;i++){
       A.msg=chunks.length>1?'Revisando parte '+(i+1)+' de '+chunks.length+'…':'Revisando…';
       renderSide();
-      const {proposals,usage,truncated}=await callClaude(sys,chunks[i].join('\n\n'),A.ctl.signal);
+      const {proposals,usage,truncated}=await callAI(sys,chunks[i].join('\n\n'),A.ctl.signal);
       trunc=trunc||truncated;
       const m=MODELS[aiModel()];
-      A.cost+=((usage.input_tokens||0)*m.inp+(usage.output_tokens||0)*m.out)/1e6;
+      if(m.inp!=null)A.cost+=((usage.input_tokens||0)*m.inp+(usage.output_tokens||0)*m.out)/1e6;
       for(const p of proposals){
         if(!p||typeof p.original!=='string'||!p.original.trim()||!TIPOS[p.tipo]){dropped++;continue}
         if(p.tipo!=='observacion'&&p.reemplazo===p.original){continue}
@@ -139,23 +183,31 @@ async function acceptAllAuto(){
   renderSide();
 }
 
-/* ---------- panel de Claude ---------- */
+/* ---------- panel de revisión con IA ---------- */
 function renderClaude(el){
-  const A=S.ai;
-  el.append(sideHead('Claude · revisión'));
+  const A=S.ai,prov=aiProv(),PN=PROV[prov].name;
+  el.append(sideHead('Revisión con IA'));
   const pad=h('div',{class:'pad'});el.append(pad);
   const put=(...xs)=>pad.append(...xs.flat().filter(Boolean));
+  const provSw=h('div',{class:'segc',style:'margin-top:6px'},
+    ['claude','gemini'].map(v=>h('button',{class:'sg'+(prov===v?' on':''),disabled:A.busy?'':null,onclick:()=>{Pref.set('provider',v);A.results=[];A.msg='';A.cost=0;renderSide()}},PROV[v].name)));
+  put(h('label',{class:'lb',style:'margin-top:8px'},'Motor'),provSw);
   if(!AIKEY.get()){
-    const k=h('input',{class:'fld',type:'password',placeholder:'sk-ant-…',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':'Clave de la API'});
-    pad.append(
-      h('p',{},'Para que Claude revise tus textos necesitas una clave de la API de Anthropic.'),
+    const k=h('input',{class:'fld',type:'password',placeholder:prov==='gemini'?'AIza…':'sk-ant-…',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':'Clave de la API'});
+    const ok=v=>prov==='gemini'?/^AIza[\w-]{20,}$/.test(v):/^sk-ant-/.test(v);
+    put(
+      h('p',{style:'margin-top:14px'},prov==='gemini'?'Para que Gemini revise tus textos necesitas una clave gratuita de Google AI Studio.':'Para que Claude revise tus textos necesitas una clave de la API de Anthropic.'),
+      prov==='gemini'?h('ol',{class:'steps'},
+        h('li',{},'Entra en ',h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'aistudio.google.com/apikey'),' con tu cuenta de Google.'),
+        h('li',{},'Pulsa «Crear clave de API». No hace falta tarjeta.'),
+        h('li',{},'Copia la clave y pégala aquí.')):
       h('ol',{class:'steps'},
         h('li',{},'Entra en ',h('a',{href:'https://console.anthropic.com/settings/keys',target:'_blank',rel:'noopener'},'console.anthropic.com'),' y crea una cuenta.'),
         h('li',{},'Añade unos euros de crédito (con 5 $ revisas muchísimo texto).'),
         h('li',{},'Crea una clave en «API keys» y pégala aquí.')),
       k,
-      h('button',{class:'btn pri',style:'margin-top:8px',onclick:()=>{const v=k.value.trim();if(!/^sk-ant-/.test(v)){toast('Esa clave no parece correcta');return}AIKEY.set(v);renderSide()}},'Guardar clave'),
-      h('p',{class:'hint'},'La clave se guarda solo en este dispositivo y se envía únicamente a Anthropic. Al revisar, el texto de la escena también se envía a Anthropic.'));
+      h('button',{class:'btn pri',style:'margin-top:8px',onclick:()=>{const v=k.value.trim();if(!ok(v)){toast('Esa clave no parece correcta');return}AIKEY.set(v);renderSide()}},'Guardar clave'),
+      h('p',{class:'hint'},'La clave se guarda solo en este dispositivo y se envía únicamente a '+(prov==='gemini'?'Google':'Anthropic')+'. Al revisar, el texto de la escena también se envía allí.'+(prov==='gemini'?' Con la capa gratuita, Google puede usar lo que envíes para mejorar sus productos.':'')));
     return;
   }
   const segs=(key,opts)=>{
@@ -170,9 +222,10 @@ function renderClaude(el){
     h('label',{class:'lb'},'Dónde'),
     segs('scope',[['all','Toda la escena'],['sel','Selección'+(selWords?' ('+selWords+')':''),!selWords]]),
     A.busy?h('button',{class:'btn',style:'margin-top:10px;width:100%',onclick:()=>A.ctl&&A.ctl.abort()},'Cancelar')
-      :h('button',{class:'btn pri',style:'margin-top:10px;width:100%',onclick:runReview},'Revisar'),
+      :h('button',{class:'btn pri',style:'margin-top:10px;width:100%',onclick:runReview},'Revisar con '+PN),
     A.msg?h('p',{class:'aimsg',role:'status'},A.msg):null,
-    A.cost>0?h('p',{class:'hint'},'Coste aproximado de esta revisión: '+(A.cost<0.01?'menos de 0,01':A.cost.toFixed(2).replace('.',','))+' $'):null);
+    A.cost>0?h('p',{class:'hint'},'Coste aproximado de esta revisión: '+(A.cost<0.01?'menos de 0,01':A.cost.toFixed(2).replace('.',','))+' $'):null,
+    prov==='gemini'?h('p',{class:'hint'},'Capa gratuita de Gemini: sin coste, con límites de uso. Google puede usar lo que envíes para mejorar sus productos.'):null);
   if(A.item&&A.item!==S.sel&&A.results.length)put(h('p',{class:'hint'},'Estas propuestas son de otra escena.'));
   const auto=A.results.filter(r=>AUTO.includes(r.tipo)).length;
   if(auto>1)put(h('button',{class:'btn sm',style:'margin:6px 0',onclick:acceptAllAuto},'Aplicar las '+auto+' correcciones'));
@@ -191,13 +244,13 @@ function renderClaude(el){
   put(list);
   const notes=h('textarea',{class:'fld',rows:4,placeholder:'Ej.: voz cercana, frases cortas, sin cultismos…','aria-label':'Notas de estilo'});notes.value=S.p.styleNotes||'';
   notes.addEventListener('input',debounce(()=>{S.p.styleNotes=notes.value;touchProject()},400));
-  const model=h('select',{class:'fld',onchange:e=>Pref.set('model',e.target.value)},
-    Object.entries(MODELS).map(([id,m])=>h('option',{value:id},m.name+' — '+m.note)));
+  const model=h('select',{class:'fld',onchange:e=>Pref.set(PROV[prov].pref,e.target.value)},
+    Object.entries(MODELS).filter(([,m])=>m.p===prov).map(([id,m])=>h('option',{value:id},m.name+' — '+m.note)));
   model.value=aiModel();
-  put(h('details',{class:'adv'},h('summary',{},'Ajustes de Claude'),
-    h('label',{class:'lb'},'Tu estilo (Claude lo tiene en cuenta)'),notes,
+  put(h('details',{class:'adv'},h('summary',{},'Ajustes de '+PN),
+    h('label',{class:'lb'},'Tu estilo (la IA lo tiene en cuenta)'),notes,
     h('label',{class:'lb'},'Modelo'),model,
-    h('button',{class:'btn sm',style:'margin-top:10px',onclick:async()=>{if(await ask('¿Quitar la clave de este dispositivo?','Quitar')){AIKEY.clear();S.ai.results=[];renderSide()}}},'Quitar la clave')));
+    h('button',{class:'btn sm',style:'margin-top:10px',onclick:async()=>{if(await ask('¿Quitar la clave de '+PN+' de este dispositivo?','Quitar')){AIKEY.clear();S.ai.results=[];renderSide()}}},'Quitar la clave de '+PN)));
 }
 document.addEventListener('selectionchange',()=>{
   const s=getSelection(),e=$('#ed');
