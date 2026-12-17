@@ -27,6 +27,7 @@ function paletteCommands(){
     {g:'Herramientas',t:'Mostrar u ocultar el archivador',i:'menu',k:'Ctrl \\',fn:()=>{S.ui.binder=!S.ui.binder;render({keepCenter:true})}},
     {g:'Herramientas',t:'Modo concentración',i:'expand',fn:()=>{S.ui.focus=true;render({keepCenter:true})}},
     {g:'Proyecto',t:'Objetivos de palabras',i:'target',fn:openGoals},
+    {g:'Proyecto',t:'Maquetación del libro (estilo Vellum)',i:'book',fn:openBook},
     {g:'Proyecto',t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
     {g:'Proyecto',t:'Copia de seguridad',i:'book',fn:openBackup},
     {g:'Proyecto',t:'Datos del proyecto',i:'edit',fn:openProjectInfo},

@@ -53,6 +53,7 @@ function parseBlocks(html){
     const r=runs(el,{},[]).filter(x=>x.br||x.t.length);
     const txt=r.map(x=>x.t||'').join('').trim();
     if(!txt)continue;
+    if(el.tagName==='P'&&/^(\*\s*\*\s*\*|\*{3}|⁂|#|~\s*~\s*~|❦)$/.test(txt)){out.push({s:'sep',manual:true});continue}
     out.push({s:map[el.tagName]||'p',runs:r});
   }
   return out;
@@ -80,111 +81,13 @@ function flatten(entries,opts){
     }else{
       if(e.top&&opts.sceneTitles){out.push({s:'h1',text:e.title,chapter:true,n:chapters});chapters++;prevScene=false}
       else if(opts.sceneTitles)out.push({s:'h3',text:e.title});
-      else if(prevScene)out.push({s:'sep'});
+      else if(prevScene&&!(out.length&&out[out.length-1].s==='sep'))out.push({s:'sep'});
       prevScene=true;
     }
-    for(const b of e.blocks)out.push(b);
+    for(const b of e.blocks){if(b.s==='sep'&&out.length&&out[out.length-1].s==='sep')continue;out.push(b)}
     if(e.kind==='folder'&&e.blocks.length)prevScene=true;
   }
   return out;
-}
-
-/* ---------- Word (.docx) ---------- */
-function wRun(r,sz=24,bold=false,italic=false){
-  const b=bold||r.b,i=italic||r.i;
-  const rp=`<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${b?'<w:b/>':''}${i?'<w:i/>':''}<w:sz w:val="${sz}"/>${r.u?'<w:u w:val="single"/>':''}<w:lang w:val="es-ES"/></w:rPr>`;
-  return `<w:r>${rp}${r.br?'<w:br/>':`<w:t xml:space="preserve">${X(r.t)}</w:t>`}</w:r>`;
-}
-function wPara(ppr,runs){return `<w:p><w:pPr>${ppr}</w:pPr>${runs}</w:p>`}
-function buildDocx(project,flat,opts){
-  const body=[];
-  if(opts.cover){
-    body.push(wPara('<w:spacing w:before="3600" w:after="240"/><w:jc w:val="center"/>',wRun({t:project.name},64,true)));
-    if(project.author)body.push(wPara('<w:spacing w:before="480"/><w:jc w:val="center"/>',wRun({t:project.author},32)));
-  }
-  let afterHead=false;
-  for(const b of flat){
-    if(b.s==='h1'){
-      const brk=(opts.pageBreak&&b.n>0)||(opts.cover&&b.n===0);
-      body.push(wPara(`<w:keepNext/>${brk?'<w:pageBreakBefore/>':''}<w:spacing w:before="${brk?1200:480}" w:after="360"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/>`,wRun({t:b.text||' '},40,true)));
-      afterHead=true;
-    }else if(b.s==='h2'){
-      body.push(wPara('<w:keepNext/><w:spacing w:before="360" w:after="200"/><w:jc w:val="center"/><w:outlineLvl w:val="1"/>',wRun({t:b.text||' '},32,true)));afterHead=true;
-    }else if(b.s==='h3'){
-      body.push(wPara('<w:keepNext/><w:spacing w:before="240" w:after="160"/><w:jc w:val="center"/><w:outlineLvl w:val="2"/>',wRun({t:b.text||' '},26,true)));afterHead=true;
-    }else if(b.s==='sep'){
-      body.push(wPara('<w:spacing w:before="240" w:after="240"/><w:jc w:val="center"/>',wRun({t:'* * *'},24)));afterHead=true;
-    }else if(b.s==='q'){
-      body.push(wPara('<w:spacing w:before="120" w:after="120" w:line="360" w:lineRule="auto"/><w:ind w:left="720" w:right="720"/>',b.runs.map(r=>wRun(r,24,false,true)).join('')));
-    }else{
-      const ind=afterHead?'':'<w:ind w:firstLine="567"/>';
-      body.push(wPara(`<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>${ind}`,b.runs.map(r=>wRun(r)).join('')));
-      afterHead=false;
-    }
-  }
-  const sect='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
-  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}${sect}</w:body></w:document>`;
-  return Zip.build([
-    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'},
-    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'},
-    {name:'docProps/core.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${X(project.name)}</dc:title><dc:creator>${X(project.author||'')}</dc:creator><dc:language>es-ES</dc:language></cp:coreProperties>`},
-    {name:'word/document.xml',data:doc}
-  ],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-}
-
-/* ---------- HTML (EPUB y PDF) ---------- */
-function runsHtml(runs){
-  return runs.map(r=>{
-    if(r.br)return'<br/>';
-    let t=X(r.t);if(r.u)t=`<u>${t}</u>`;if(r.i)t=`<i>${t}</i>`;if(r.b)t=`<b>${t}</b>`;return t;
-  }).join('');
-}
-function flatHtml(flat,opts){
-  let out='',afterHead=true;
-  for(const b of flat){
-    if(b.s==='h1'){out+=`<h1${opts.pageBreak&&b.n>0?' class="pb"':''}>${X(b.text)}</h1>`;afterHead=true}
-    else if(b.s==='h2'){out+=`<h2>${X(b.text)}</h2>`;afterHead=true}
-    else if(b.s==='h3'){out+=`<h3>${X(b.text)}</h3>`;afterHead=true}
-    else if(b.s==='sep'){out+='<p class="sep">* * *</p>';afterHead=true}
-    else if(b.s==='q'){out+=`<blockquote>${runsHtml(b.runs)}</blockquote>`}
-    else{out+=`<p${afterHead?' class="first"':''}>${runsHtml(b.runs)}</p>`;afterHead=false}
-  }
-  return out;
-}
-const BOOK_CSS=`body{font-family:Georgia,"Times New Roman",serif;line-height:1.5;margin:0 5%}
-h1{text-align:center;font-size:1.6em;margin:2.2em 0 1em}h2{text-align:center;font-size:1.3em;margin:1.8em 0 .8em}h3{text-align:center;font-size:1.1em;margin:1.4em 0 .6em}
-p{margin:0;text-indent:1.4em;text-align:justify}p.first,p.sep{text-indent:0}p.sep{text-align:center;margin:1.2em 0}
-blockquote{margin:.8em 2em;font-style:italic}.cover{text-align:center;margin-top:30%}.cover h1{font-size:2.4em}.cover p{text-indent:0;text-align:center;font-size:1.2em}`;
-
-function buildEpub(project,flat,opts){
-  const files=[];
-  const id='urn:uuid:'+([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
-  const chapters=[];let cur=null;
-  const start=title=>{cur={title,items:[]};chapters.push(cur)};
-  if(opts.cover){chapters.push({title:project.name,cover:true,items:[]})}
-  for(const b of flat){
-    if(b.s==='h1'||!cur)start(b.s==='h1'?b.text:project.name);
-    cur.items.push(b);
-  }
-  const xh=(title,inner)=>`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es" xml:lang="es"><head><meta charset="utf-8"/><title>${X(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>${inner}</body></html>`;
-  const manifest=[],spine=[],nav=[];
-  chapters.forEach((c,i)=>{
-    const fn=`c${String(i+1).padStart(3,'0')}.xhtml`;
-    const inner=c.cover?`<div class="cover"><h1>${X(project.name)}</h1>${project.author?`<p>${X(project.author)}</p>`:''}</div>`:flatHtml(c.items,{pageBreak:false});
-    files.push({name:'OEBPS/'+fn,data:xh(c.title,inner)});
-    manifest.push(`<item id="c${i}" href="${fn}" media-type="application/xhtml+xml"/>`);
-    spine.push(`<itemref idref="c${i}"/>`);
-    if(!c.cover)nav.push(`<li><a href="${fn}">${X(c.title||'Sin título')}</a></li>`);
-  });
-  const modified=new Date().toISOString().replace(/\.\d+Z$/,'Z');
-  return Zip.build([
-    {name:'mimetype',data:'application/epub+zip'},
-    {name:'META-INF/container.xml',data:'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'},
-    {name:'OEBPS/content.opf',data:`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bid">${id}</dc:identifier><dc:title>${X(project.name)}</dc:title><dc:language>es</dc:language>${project.author?`<dc:creator>${X(project.author)}</dc:creator>`:''}<meta property="dcterms:modified">${modified}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>${manifest.join('')}</manifest><spine>${spine.join('')}</spine></package>`},
-    {name:'OEBPS/nav.xhtml',data:`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es"><head><meta charset="utf-8"/><title>Índice</title></head><body><nav epub:type="toc"><h1>Índice</h1><ol>${nav.join('')}</ol></nav></body></html>`},
-    {name:'OEBPS/style.css',data:BOOK_CSS},
-    ...files
-  ],'application/epub+zip');
 }
 
 /* ---------- texto y markdown ---------- */
@@ -209,18 +112,6 @@ function buildText(project,flat,md){
   return new Blob([lines.join('\n').replace(/\n{3,}/g,'\n\n')],{type:'text/plain;charset=utf-8'});
 }
 
-/* ---------- PDF: abre el cuadro de imprimir del sistema ---------- */
-function printBook(project,flat,opts){
-  const cover=opts.cover?`<div class="cover"><h1>${X(project.name)}</h1>${project.author?`<p>${X(project.author)}</p>`:''}</div><div class="pb0"></div>`:'';
-  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${X(project.name)}</title><style>
-@page{size:A4;margin:25mm 22mm}${BOOK_CSS}
-body{margin:0;font-size:12pt;line-height:1.55}h1.pb,.pb0{page-break-before:always}h1,h2,h3{page-break-after:avoid}
-.cover{margin-top:90mm}p{orphans:2;widows:2}</style></head><body>${cover}${flatHtml(flat,opts)}</body></html>`;
-  const fr=h('iframe',{style:'position:fixed;right:0;bottom:0;width:0;height:0;border:0',srcdoc:html,title:'Impresión'});
-  fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){toast('No se pudo abrir el cuadro de impresión')}setTimeout(()=>fr.remove(),60000)},300)};
-  document.body.append(fr);
-}
-
 /* ---------- diálogo de exportación ---------- */
 async function openExport(){
   await flushSave();
@@ -235,21 +126,26 @@ async function openExport(){
     h('option',{value:'txt'},'Texto plano (.txt)'),
     h('option',{value:'md'},'Markdown (.md)'));
   const chk=(label,on)=>{const i=h('input',{type:'checkbox'});i.checked=on;return {i,el:h('label',{class:'chk'},i,' '+label)}};
-  const cover=chk('Portada con título y autor',true),st=chk('Mostrar títulos de las escenas',false),pb=chk('Cada capítulo en página nueva',true);
+  const front=chk('Incluir páginas preliminares (portada, derechos, dedicatoria…)',true),
+    back=chk('Incluir agradecimientos y «sobre el autor»',true),
+    st=chk('Mostrar títulos de las escenas',false);
+  const cfg=bookCfg();
+  const styleBox=h('div',{class:'exp-style'},
+    h('div',{},h('b',{},'Estilo: '+cfg.st.name),h('small',{},cfg.trim.name)),
+    h('button',{class:'btn sm',onclick:e=>{e.target.closest('dialog').close();setTimeout(openBook,50)}},'Ajustar maquetación…'));
   modal('Exportar',h('div',{},
     h('label',{class:'lb'},'Qué exportar'),scope,
     h('label',{class:'lb'},'Formato'),fmtSel,
-    cover.el,st.el,pb.el,
-    h('p',{class:'hint'},'Se exportan las escenas y carpetas del manuscrito que tengan marcada la opción «Incluir al exportar». Las fichas y notas no se exportan.')),
+    styleBox,front.el,back.el,st.el,
+    h('p',{class:'hint'},'Word, EPUB y PDF usan el estilo de «Maquetación del libro». Se exportan las escenas y carpetas del manuscrito que tengan marcada la opción «Incluir al exportar». Las fichas y notas no se exportan.')),
     [{t:'Cancelar'},{t:'Exportar',cls:'pri',fn:()=>{
-      const opts={cover:cover.i.checked,sceneTitles:st.i.checked,pageBreak:pb.i.checked};
-      const entries=compile(scope.value==='sel'?S.sel:null,opts);
-      const flat=flatten(entries,opts);
+      const opts={sceneTitles:st.i.checked,pageBreak:true};
+      const flat=flatten(compile(scope.value==='sel'?S.sel:null,opts),opts);
       if(!flat.length){toast('No hay nada que exportar');return false}
-      const f=fmtSel.value,name=slug(S.p.name);
-      if(f==='docx')download(buildDocx(S.p,flat,opts),name+'.docx');
-      else if(f==='epub')download(buildEpub(S.p,flat,opts),name+'.epub');
-      else if(f==='pdf')printBook(S.p,flat,opts);
+      const f=fmtSel.value,name=slug(S.p.name),c=bookCfg(),o={front:front.i.checked&&scope.value==='all',back:back.i.checked&&scope.value==='all'};
+      if(f==='docx')download(buildDocxBook(S.p,flat,c,o),name+'.docx');
+      else if(f==='epub')download(buildEpubBook(S.p,flat,c,o),name+'.epub');
+      else if(f==='pdf')printBookStyled(S.p,flat,c,o);
       else download(buildText(S.p,flat,f==='md'),name+(f==='md'?'.md':'.txt'));
     }}]);
 }

@@ -118,6 +118,16 @@ function renderEdit(box){
     ed));
 }
 
+function sceneBreak(){
+  const ed=$('#ed');if(!ed)return;ed.focus();
+  const sel=getSelection();let n=sel.anchorNode;
+  while(n&&n!==ed&&!(n.nodeType===1&&/^(P|H1|H2|H3|BLOCKQUOTE|DIV)$/.test(n.tagName)))n=n.parentNode;
+  const empty=!n||n===ed||!n.textContent.trim();
+  if(!empty)document.execCommand('insertParagraph');
+  document.execCommand('insertText',false,'* * *');
+  document.execCommand('insertParagraph');
+  onEdInput();
+}
 function toolbar(){
   const b=(i,l,fn)=>h('button',{class:'tb',html:i.startsWith('<')?i:ico(i,18),'aria-label':l,title:l,
     onpointerdown:e=>{e.preventDefault();fn()}});
@@ -130,6 +140,7 @@ function toolbar(){
     b('<span class="tx">T2</span>','Subtítulo',()=>fmt('block','h2')),
     b('<span class="tx">❝</span>','Cita',()=>fmt('block','blockquote')),
     b('<span class="tx">—</span>','Raya de diálogo',()=>{$('#ed').focus();document.execCommand('insertText',false,'—');onEdInput()}),
+    b('<span class="tx">❦</span>','Salto de escena (separador)',sceneBreak),
     h('span',{class:'tsep'}),
     b('undo','Deshacer',()=>fmt('undo')),
     b('redo','Rehacer',()=>fmt('redo')));

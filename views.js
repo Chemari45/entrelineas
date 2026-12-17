@@ -230,6 +230,7 @@ function mainMenu(){
   sheet(S.p.name,[
     {t:'Buscar',i:'search',fn:openSearch},
     {t:'Objetivos de palabras',i:'target',fn:openGoals},
+    {t:'Maquetación del libro',i:'book',fn:openBook},
     {t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
     {t:'Copia de seguridad',i:'book',fn:openBackup},
     {t:'Datos del proyecto',i:'edit',fn:openProjectInfo},
