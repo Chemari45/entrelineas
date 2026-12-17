@@ -1,6 +1,6 @@
 'use strict';
 /* Entrelíneas · núcleo: utilidades, base de datos local, estado, ventanas */
-const VERSION='0.1.0';
+const VERSION='0.2.0';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);

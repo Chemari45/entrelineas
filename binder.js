@@ -54,13 +54,18 @@ function binderRow(it,depth){
 function renderBinder(){
   const el=$('#binder');if(!el)return;
   el.innerHTML='';
-  el.append(h('div',{class:'bh'},
-    h('div',{class:'bpn'},S.p.name),
+  const tot=totalWords('ms'),goal=S.p.goal||0;
+  el.append(h('div',{class:'bcover'},
+    coverEl(S.p,tot,{small:true}),
+    h('div',{class:'bci'},
+      h('div',{class:'bpn',title:S.p.name},S.p.name),
+      h('div',{class:'bpm'},(S.p.author?S.p.author+' · ':'')+nf(tot)+(goal?' / '+nf(goal):'')+' palabras'),
+      goal?h('div',{class:'bpr'},h('i',{style:'width:'+Math.min(100,tot/goal*100)+'%'})):null),
     iconBtn('search','Buscar en el proyecto',openSearch,'ib sm')));
   for(const [sec,label] of [['ms','Manuscrito'],['fi','Fichas y notas']]){
     const words=sec==='ms'?totalWords('ms'):0;
     el.append(h('div',{class:'bsec'},
-      h('span',{},label,sec==='ms'?h('small',{},' · '+nf(words)+' pal.'):null),
+      h('span',{class:'lbl'},h('span',{html:ico(sec==='ms'?'book':'user',14)}),label,sec==='ms'?h('small',{},' · '+nf(words)+' pal.'):null),
       iconBtn('plus','Añadir a '+label,()=>addMenu(sec,null),'ib sm')));
     const list=h('div',{class:'blist'});
     for(const {it,depth} of treeOrder(sec))list.append(binderRow(it,depth));

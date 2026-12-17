@@ -4,14 +4,16 @@
 /* ---------- tablero de fichas ---------- */
 function renderFichaBoard(box,c){
   const list=kids(c.id,'fi');
-  const head=h('div',{class:'vh'},h('h2',{},'Fichas · '+c.title),
+  const head=h('div',{class:'vh'},h('h2',{},h('small',{},'Fichas'),c.title),
     h('button',{class:'btn sm pri',onclick:()=>createItem('text','fi',c.id,null,null,'character')},'+ Personaje'),
     h('button',{class:'btn sm',onclick:()=>createItem('text','fi',c.id,null,null,'place')},'+ Lugar'),
     h('button',{class:'btn sm',onclick:()=>createItem('text','fi',c.id,null,null,'object')},'+ Objeto'),
     h('button',{class:'btn sm',onclick:()=>createItem('text','fi',c.id,null,null,'note')},'+ Ficha'),
     h('button',{class:'btn sm',onclick:()=>createItem('folder','fi',c.id)},'+ Carpeta'));
   const grid=h('div',{class:'fgrid'});
-  if(!list.length)grid.append(h('div',{class:'empty-state'},h('p',{},'Aquí irán tus personajes, lugares y objetos. Empieza con «+ Personaje».')));
+  if(!list.length)grid.append(emptyArt('openBook','Aquí vivirán tus personajes','Crea fichas de personajes, lugares y objetos. Cada una guarda sus datos, su foto y las escenas en las que aparece.',
+    h('button',{class:'btn pri',onclick:()=>createItem('text','fi',c.id,null,null,'character')},'+ Personaje'),
+    h('button',{class:'btn',onclick:()=>createItem('text','fi',c.id,null,null,'place')},'+ Lugar')));
   for(const it of list){
     const isF=it.kind==='folder';
     const n=isF?kids(it.id,'fi').length:appearsIn(it.id).length;
@@ -78,11 +80,13 @@ function renderPlot(box){
   const cols=folders.map(f=>({id:f.id,it:f,title:f.title||'Sin título',items:kids(f.id,'ms')}));
   if(loose.length)cols.push({id:null,it:null,title:'Escenas sin capítulo',items:loose});
   S.plotCols=cols;
-  const head=h('div',{class:'vh'},h('h2',{},'Escaleta'),
+  const head=h('div',{class:'vh'},h('h2',{},h('small',{},'Vista general'),'Escaleta'),
     h('button',{class:'btn sm pri',onclick:()=>createItem('folder','ms',null)},'+ Capítulo'),
     h('button',{class:'btn sm',onclick:openStructure},'Plantilla de estructura'));
   const wrap=h('div',{class:'plot'});
-  if(!cols.length)wrap.append(h('div',{class:'empty-state'},h('p',{},'Crea un capítulo o empieza con una plantilla de estructura.')));
+  if(!cols.length)wrap.append(emptyArt('scroll','Traza el mapa de tu historia','Crea un capítulo o empieza con una plantilla de estructura (tres actos, viaje del héroe…).',
+    h('button',{class:'btn pri',onclick:()=>createItem('folder','ms',null)},'+ Capítulo'),
+    h('button',{class:'btn',onclick:openStructure},'Plantilla de estructura')));
   cols.forEach((col,ci)=>{
     const words=col.items.reduce((a,x)=>a+(x.words||0),0)+(col.it?col.it.words||0:0);
     const body=h('div',{class:'pbody','data-col':col.id||''});

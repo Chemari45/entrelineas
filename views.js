@@ -12,11 +12,12 @@ function renderBoard(box){
   const c=ctxContainer();
   if(c.section==='fi')return renderFichaBoard(box,c);
   const list=kids(c.id,c.section);
-  const head=h('div',{class:'vh'},h('h2',{},'Tablero · '+c.title),
+  const head=h('div',{class:'vh'},h('h2',{},h('small',{},'Tablero'),c.title),
     h('button',{class:'btn sm',onclick:()=>createItem('text',c.section,c.id)},'+ Escena'),
     h('button',{class:'btn sm',onclick:()=>createItem('folder',c.section,c.id)},'+ Carpeta'));
   const grid=h('div',{class:'cork'});
-  if(!list.length)grid.append(h('div',{class:'empty-state'},h('p',{},'Esta carpeta está vacía. Añade una escena para empezar.')));
+  if(!list.length)grid.append(emptyArt('bookStack','Esta carpeta está vacía','Añade una escena y escribe su sinopsis para verla aquí como una ficha.',
+    h('button',{class:'btn pri',onclick:()=>createItem('text',c.section,c.id)},'+ Escena')));
   list.forEach((it,i)=>{
     const syn=h('textarea',{class:'syn',rows:4,placeholder:'Sinopsis: qué pasa en esta escena…','aria-label':'Sinopsis de '+(it.title||'')},it.synopsis||'');
     syn.value=it.synopsis||'';
@@ -48,7 +49,7 @@ function renderOutline(box){
   const tbl=h('table',{class:'otl'},
     h('thead',{},h('tr',{},h('th',{},'Título'),h('th',{},'Sinopsis'),h('th',{},'Estado'),h('th',{class:'num'},'Palabras'))));
   const tb=h('tbody');
-  if(!rows.length)tb.append(h('tr',{},h('td',{colspan:4},'Nada que mostrar.')));
+  if(!rows.length)tb.append(h('tr',{},h('td',{colspan:4,style:'padding:0'},emptyArt('openBook','Nada que mostrar','Cuando haya escenas o capítulos, aparecerán aquí en forma de índice.'))));
   for(const {it,d} of rows){
     const syn=h('input',{class:'fld sm',value:it.synopsis||'',placeholder:'—','aria-label':'Sinopsis'});
     syn.addEventListener('input',()=>{it.synopsis=syn.value;saveItem(it)});
@@ -60,7 +61,7 @@ function renderOutline(box){
       h('td',{},syn),h('td',{},st),h('td',{class:'num'},nf(it.words))));
   }
   tbl.append(tb);
-  box.append(h('div',{class:'vh'},h('h2',{},'Esquema · '+c.title)),h('div',{class:'otlw'},tbl));
+  box.append(h('div',{class:'vh'},h('h2',{},h('small',{},'Esquema'),c.title)),h('div',{class:'otlw'},tbl));
 }
 
 function renderCenter(){
@@ -191,7 +192,8 @@ function applyPrefs(){
   r.style.setProperty('--ed-size',Pref.get('size',19)+'px');
   r.style.setProperty('--ed-lh',Pref.get('lh',1.7));
   r.style.setProperty('--ed-w',Pref.get('width',680)+'px');
-  const m=$('meta[name=theme-color]');if(m)m.content={light:'#f4f1ea',sepia:'#e9dfc9',dark:'#16181a'}[th];
+  document.body.classList.toggle('dropcap',!!Pref.get('dropcap',false));
+  const m=$('meta[name=theme-color]');if(m)m.content={light:'#fbf9f4',sepia:'#f0e6cf',dark:'#1a1d22'}[th];
 }
 function openAppearance(){
   const range=(key,min,max,step,def,label)=>{
@@ -211,7 +213,8 @@ function openAppearance(){
     h('label',{class:'lb'},'Tipografía'),mkSeg('font',[['serif','Serif'],['sans','Sans'],['mono','Máquina']],'serif'),
     h('label',{class:'lb'},'Tamaño del texto'),range('size',14,28,1,19,'Tamaño'),
     h('label',{class:'lb'},'Interlineado'),range('lh',1.3,2.2,0.1,1.7,'Interlineado'),
-    h('label',{class:'lb'},'Ancho de la columna'),range('width',480,980,20,680,'Ancho')),[{t:'Listo',cls:'pri'}]);
+    h('label',{class:'lb'},'Ancho de la columna'),range('width',480,980,20,680,'Ancho'),
+    h('label',{class:'lb'},'Letra capitular (primera letra grande)'),mkSeg('dropcap',[[false,'No'],[true,'Sí']],false)),[{t:'Listo',cls:'pri'}]);
 }
 
 /* ---------- datos del proyecto ---------- */
@@ -244,20 +247,29 @@ async function showHome(){
   const projects=(await DB.all('projects')).sort((a,b)=>b.updated-a.updated);
   const items=await DB.all('items');
   const wc={};for(const i of items)if(!i.trashed&&i.section==='ms')wc[i.project]=(wc[i.project]||0)+(i.words||0);
-  home.append(h('div',{class:'hwrap'},
-    h('div',{class:'hbrand'},h('img',{src:'icon-192.png',alt:'',width:56,height:56}),h('div',{},h('h1',{},'Entrelíneas'),h('p',{},'Tu taller de escritura'))),
-    h('div',{class:'hact'},
-      h('button',{class:'btn pri',onclick:newProjectDialog},'Nuevo proyecto'),
-      h('button',{class:'btn',onclick:importBackup},'Importar copia')),
-    projects.length?h('div',{class:'plist'},projects.map(p=>h('div',{class:'pcard'},
-      h('button',{class:'pmain',onclick:()=>openProject(p.id)},
-        h('b',{},p.name),h('small',{},(p.author?p.author+' · ':'')+nf(wc[p.id]||0)+' palabras · '+fmtDate(p.updated))),
-      iconBtn('more','Más acciones',()=>sheet(p.name,[
-        {t:'Abrir',i:'book',fn:()=>openProject(p.id)},
-        {t:'Descargar copia de seguridad',i:'download',fn:async()=>{await openProject(p.id);backupDownload()}},
-        {t:'Borrar proyecto',i:'trash',cls:'danger',fn:()=>deleteProject(p)}]),'ib')))):
-      h('div',{class:'empty-state'},h('p',{},'Todavía no tienes ningún proyecto.')),
-    h('p',{class:'foot'},'Todo se guarda en este dispositivo. Haz copias de seguridad de vez en cuando. · v'+VERSION)));
+  const menu=p=>sheet(p.name,[
+    {t:'Abrir',i:'book',fn:()=>openProject(p.id)},
+    {t:'Descargar copia de seguridad',i:'download',fn:async()=>{await openProject(p.id);backupDownload()}},
+    {t:'Borrar proyecto',i:'trash',cls:'danger',fn:()=>deleteProject(p)}]);
+  home.append(
+    h('section',{class:'hhero'},
+      h('div',{class:'hbrand'},h('span',{html:ART.logo}),h('div',{},h('h1',{},'Entrelíneas'),h('p',{},'Tu taller de escritura'))),
+      h('div',{class:'hero-wrap',html:ART.hero}),
+      quoteBlock()),
+    h('section',{class:'hmain'},
+      h('h2',{},projects.length?'Tus libros':'Empieza tu primer libro'),
+      h('p',{class:'hsub'},projects.length?'Elige uno para seguir escribiendo.':'Una novela, un relato, un poemario… Crea el proyecto y ponte a escribir.'),
+      h('div',{class:'hact'},
+        h('button',{class:'btn pri',onclick:newProjectDialog},'Nuevo proyecto'),
+        h('button',{class:'btn',onclick:importBackup},'Importar copia')),
+      h('div',{class:'shelf'},
+        projects.map(p=>h('div',{class:'pbook'},
+          h('button',{onclick:()=>openProject(p.id),'aria-label':'Abrir '+p.name},coverEl(p,wc[p.id]||0)),
+          h('div',{class:'meta'},
+            h('small',{},nf(wc[p.id]||0)+' palabras',h('br'),'Editado '+fmtDate(p.updated)),
+            iconBtn('more','Más acciones',()=>menu(p),'ib sm')))),
+        h('button',{class:'pnew',onclick:newProjectDialog,html:ico('plus',26)+'<span>Nuevo libro</span>'})),
+      h('p',{class:'foot'},'Todo se guarda en este dispositivo. Haz copias de seguridad de vez en cuando. · v'+VERSION)));
 }
 function newProjectDialog(){
   const n=h('input',{class:'fld',placeholder:'Título de la novela, relato…',maxlength:'120'});

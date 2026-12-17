@@ -83,9 +83,7 @@ function fmt(cmd,val){
 function renderEdit(box){
   const it=byId(S.sel);
   if(!it){
-    box.append(h('div',{class:'empty-state'},
-      h('h2',{},'Nada seleccionado'),
-      h('p',{},'Elige una escena en el archivador o crea una nueva.'),
+    box.append(emptyArt('quillInk','Un folio en blanco','Elige una escena en el archivador o crea una nueva para empezar a escribir.',
       h('button',{class:'btn pri',onclick:()=>quickAdd('text')},'Nueva escena')));
     return;
   }
@@ -110,9 +108,11 @@ function renderEdit(box){
   ed.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();flushSave();toast('Guardado')}
   });
+  box.append(h('div',{class:'edtools'},toolbar()));
   box.append(h('div',{class:'edwrap'+(it.tpl?' isficha':'')},
     crumbs.length?h('div',{class:'crumbs'},crumbs.join(' › ')):null,
     title,
+    h('div',{class:'ttl-orn',html:ART.fleuron}),
     it.tpl&&TPL[it.tpl]?sheetView(it):null,
     !it.tpl&&it.section==='ms'&&it.kind==='text'?linksRow(it):null,
     ed));

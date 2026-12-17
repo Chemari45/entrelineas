@@ -36,6 +36,10 @@ function setSide(mode){
 }
 
 function wireHeader(){
+  $$('[data-i]').forEach(e=>{e.innerHTML=ico(e.dataset.i,+e.dataset.s||16)});
+  $('#logo').innerHTML=ART.logo;
+  $('#bHome').onclick=async()=>{await flushSave();showHome()};
+  $('#bSearch').onclick=openPalette;
   $('#bBinder').onclick=()=>{S.ui.binder=!S.ui.binder;if(S.ui.binder&&!wide())S.ui.side='';render({keepCenter:true})};
   $('#scrim').onclick=()=>{S.ui.binder=false;S.ui.side='';render({keepCenter:true})};
   $('#bClaude').onclick=()=>setSide('claude');
@@ -49,6 +53,9 @@ function wireHeader(){
     if(!S.p)return;
     const mod=e.ctrlKey||e.metaKey;
     if(mod&&e.key.toLowerCase()==='f'&&!e.shiftKey){e.preventDefault();openSearch()}
+    else if(mod&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}
+    else if(mod&&e.key==='\\'){e.preventDefault();S.ui.binder=!S.ui.binder;render({keepCenter:true})}
+    else if(e.altKey&&!mod&&'1234'.includes(e.key)){e.preventDefault();goView(['edit','board','plot','out'][+e.key-1])}
     if(e.key==='Escape'&&S.ui.focus){S.ui.focus=false;render({keepCenter:true})}
   });
   addEventListener('resize',debounce(()=>{if(S.p){document.body.dataset.wide=wide()?'1':'0'}},150));
