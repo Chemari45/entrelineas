@@ -8,6 +8,7 @@ function render(o={}){
   $$('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
   $('#projName').textContent=S.p?S.p.name:'';
   renderBinder();if(!o.keepCenter)renderCenter();renderBar();renderSide();
+  if(typeof focusAssist==='function')focusAssist();
 }
 
 function showApp(){$('#home').hidden=true;$('#app').hidden=false}

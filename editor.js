@@ -66,6 +66,7 @@ function onEdInput(){
   e.classList.toggle('empty',!e.textContent.length);
   updateBar();
   if(typeof onTextChanged==='function')onTextChanged();
+  if(S.ui.focus&&typeof focusAssist==='function')focusAssist(true);
   const w=$('#bsw');if(w)w.textContent=nf(it.words)+' pal.';
 }
 addEventListener('pagehide',flushSave);
@@ -143,6 +144,8 @@ function toolbar(){
     b('<span class="tx">—</span>','Raya de diálogo',()=>{$('#ed').focus();document.execCommand('insertText',false,'—');onEdInput()}),
     b('<span class="tx">❦</span>','Salto de escena (separador)',sceneBreak),
     h('span',{class:'tsep'}),
+    b('comment','Añadir marca al texto seleccionado',addMark),
+    b('mic','Dictar (por voz)',()=>Dict.toggle()),
     b('speaker','Leer en voz alta (desde el cursor)',()=>TTS.on?TTS.stop():TTS.start()),
     h('span',{class:'tsep'}),
     b('undo','Deshacer',()=>fmt('undo')),
@@ -151,11 +154,13 @@ function toolbar(){
 
 function updateBar(){
   const w=$('#barw');if(!w)return;
-  const goal=S.p.goal||0,tot=totalWords('ms'),td=wordsToday(),sg=S.p.sessionGoal||0;
+  recordDay();
+  const goal=S.p.goal||0,tot=totalWords('ms'),td=wordsToday(),dt=deadlineTarget(),sg=S.p.sessionGoal||dt;
   const it=byId(S.sel);
   w.innerHTML='';
   if(it&&S.view==='edit')w.append(h('span',{id:'bsw',class:'bi t-sc'},nf(it.words)+' pal.'));
-  w.append(h('span',{class:'bi t-tot',title:'Palabras del manuscrito'},'Total '+nf(tot)+(goal?' / '+nf(goal):'')));
+  const dlft=daysLeft();
+  w.append(h('span',{class:'bi t-tot',title:'Palabras del manuscrito'+(dlft!=null?(dlft>0?' · quedan '+dlft+' días':' · fecha límite pasada'):'')},'Total '+nf(tot)+(goal?' / '+nf(goal):'')+(dlft!=null&&dlft>0?' · '+dlft+' d':'')));
   w.append(h('span',{class:'bi t-day',title:'Palabras de hoy'},'Hoy '+(td>0?'+':'')+nf(td)+(sg?' / '+nf(sg):'')));
   const pct=goal?Math.min(100,tot/goal*100):(sg?Math.min(100,Math.max(0,td)/sg*100):0);
   $('#barp').style.width=pct+'%';

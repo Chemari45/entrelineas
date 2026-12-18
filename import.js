@@ -263,6 +263,7 @@ async function importDialog(file){
       }else{
         await flushSave();
         const made=await insertChapters(plan);
+        ensureDay();S.p.day.base+=plan.reduce((a,c)=>a+c.words,0);   // lo importado no cuenta como escrito hoy
         await touchProject();
         const first=made.find(x=>x.kind==='text');if(first){S.sel=first.id;Pref.set('sel_'+S.p.id,first.id)}
         S.view='edit';render();

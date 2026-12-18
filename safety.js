@@ -127,27 +127,27 @@ async function openBackup(){
 }
 
 /* ---------- importar una copia ---------- */
+async function importBackupFile(f){
+  try{
+    const d=JSON.parse(await f.text());
+    if(d.app!=='entrelineas'||!d.project||!Array.isArray(d.items))throw new Error('formato');
+    const exists=!!(await DB.get('projects',d.project.id));
+    const map={};d.items.forEach(i=>map[i.id]=uid());
+    const pid=uid();map[d.project.id]=pid;
+    /* se reasignan todos los identificadores, también los que aparecen dentro de vínculos, relaciones o marcas */
+    const js=JSON.stringify({project:d.project,items:d.items,snaps:d.snaps||[]}).replace(/"([0-9a-z]{12,16})"/g,(m,id)=>map[id]?'"'+map[id]+'"':m);
+    const c=JSON.parse(js);
+    const project={...c.project,id:pid,updated:Date.now(),name:c.project.name+(exists?' (importado)':'')};
+    const items=c.items.map(i=>({...i,project:pid}));
+    const snaps=c.snaps.filter(s=>map[s.item]).map(s=>({...s,id:uid(),project:pid}));
+    await DB.put('projects',project);await DB.putMany('items',items);await DB.putMany('snaps',snaps);
+    toast('Proyecto importado');
+    await openProject(pid);
+  }catch(e){toast('Ese archivo no es una copia de Entrelíneas')}
+}
 function importBackup(){
   const inp=h('input',{type:'file',accept:'.json,application/json',style:'display:none'});
-  inp.onchange=async()=>{
-    const f=inp.files[0];inp.remove();if(!f)return;
-    try{
-      const d=JSON.parse(await f.text());
-      if(d.app!=='entrelineas'||!d.project||!Array.isArray(d.items))throw new Error('formato');
-      const exists=!!(await DB.get('projects',d.project.id));
-      const map={};d.items.forEach(i=>map[i.id]=uid());
-      const pid=uid();map[d.project.id]=pid;
-      /* se reasignan todos los identificadores, también los que aparecen dentro de vínculos, relaciones o marcas */
-      const js=JSON.stringify({project:d.project,items:d.items,snaps:d.snaps||[]}).replace(/"([0-9a-z]{12,16})"/g,(m,id)=>map[id]?'"'+map[id]+'"':m);
-      const c=JSON.parse(js);
-      const project={...c.project,id:pid,updated:Date.now(),name:c.project.name+(exists?' (importado)':'')};
-      const items=c.items.map(i=>({...i,project:pid}));
-      const snaps=c.snaps.filter(s=>map[s.item]).map(s=>({...s,id:uid(),project:pid}));
-      await DB.put('projects',project);await DB.putMany('items',items);await DB.putMany('snaps',snaps);
-      toast('Proyecto importado');
-      await openProject(pid);
-    }catch(e){toast('Ese archivo no es una copia de Entrelíneas')}
-  };
+  inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)importBackupFile(f)};
   document.body.append(inp);inp.click();
 }
 

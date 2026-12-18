@@ -181,15 +181,89 @@ function openSearch(){
 }
 
 /* ---------- objetivos ---------- */
+/* ---------- progreso: objetivos, fecha límite e historial ---------- */
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function recordDay(){
+  const p=S.p;if(!p)return;
+  ensureDay();
+  const v=totalWords('ms')-p.day.base,k=today();
+  p.hist=p.hist||{};
+  if(p.hist[k]===v||(v===0&&p.hist[k]==null))return;
+  p.hist[k]=v;
+  const keys=Object.keys(p.hist).sort();
+  if(keys.length>400)keys.slice(0,keys.length-400).forEach(x=>delete p.hist[x]);
+}
+function daysLeft(){
+  if(!S.p||!S.p.deadline)return null;
+  const [y,m,d]=S.p.deadline.split('-').map(Number),end=new Date(y,m-1,d),n=new Date();
+  const t0=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  return Math.round((end-t0)/864e5)+1;    // incluye hoy
+}
+/* palabras al día para llegar a la meta a tiempo (sin contar lo escrito hoy) */
+function deadlineTarget(){
+  const g=S.p&&S.p.goal,dl=daysLeft();
+  if(!g||dl==null||dl<1)return 0;
+  const before=totalWords('ms')-Math.max(0,wordsToday());
+  return Math.max(0,Math.ceil((g-before)/dl));
+}
+function streakOf(hist){
+  let n=0;const d=new Date();
+  if(!(hist[dayKey(d)]>0))d.setDate(d.getDate()-1);
+  while(hist[dayKey(d)]>0){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function progressChart(hist,target,days=30){
+  const W=560,H=130,pad=20,lp=38,bw=(W-lp)/days;
+  const vals=[],labels=[];const d=new Date();d.setDate(d.getDate()-(days-1));
+  for(let i=0;i<days;i++){vals.push(Math.max(0,hist[dayKey(d)]||0));labels.push(new Date(d));d.setDate(d.getDate()+1)}
+  const max=Math.max(target||0,...vals,100);
+  const y=v=>H-pad-(v/max)*(H-pad-8);
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Palabras escritas cada día en el último mes" class="pchart">';
+  svg+='<line x1="'+lp+'" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'" stroke="var(--line)"/>';
+  vals.forEach((v,i)=>{
+    const x=lp+i*bw+bw*0.14,w=bw*0.72,hh=H-pad-y(v);
+    if(v>0)svg+='<rect x="'+x.toFixed(1)+'" y="'+y(v).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+hh.toFixed(1)+'" rx="2" fill="'+(i===days-1?'var(--gold)':'var(--accent)')+'"><title>'+labels[i].toLocaleDateString('es-ES',{day:'numeric',month:'short'})+': '+nf(v)+' palabras</title></rect>';
+  });
+  if(target){const ty=y(target);svg+='<line x1="'+lp+'" x2="'+W+'" y1="'+ty.toFixed(1)+'" y2="'+ty.toFixed(1)+'" stroke="var(--gold)" stroke-dasharray="5 4"/><text x="'+(W-2)+'" y="'+(ty-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="var(--gold)">objetivo '+nf(target)+'</text>'}
+  svg+='<text x="'+lp+'" y="'+(H-5)+'" font-size="10" fill="var(--muted)">'+labels[0].toLocaleDateString('es-ES',{day:'numeric',month:'short'})+'</text>';
+  svg+='<text x="'+(W-2)+'" y="'+(H-5)+'" text-anchor="end" font-size="10" fill="var(--muted)">hoy</text>';
+  svg+='<text x="'+(lp-4)+'" y="12" text-anchor="end" font-size="10" fill="var(--muted)">'+nf(max)+'</text></svg>';
+  return svg;
+}
 function openGoals(){
+  recordDay();
   const g=h('input',{class:'fld',type:'number',min:0,step:1000,value:S.p.goal||''});
   const sg=h('input',{class:'fld',type:'number',min:0,step:100,value:S.p.sessionGoal||''});
-  const info=h('p',{class:'hint'},'Manuscrito: '+nf(totalWords('ms'))+' palabras · Hoy: '+(wordsToday()>0?'+':'')+nf(wordsToday()));
-  modal('Objetivos',h('div',{},
-    h('label',{class:'lb'},'Palabras del manuscrito completo'),g,
-    h('label',{class:'lb'},'Palabras por día'),sg,info),
+  const dl=h('input',{class:'fld',type:'date',value:S.p.deadline||''});
+  const calc=h('p',{class:'hint calc'});
+  const upd=()=>{
+    const goal=parseInt(g.value)||0,d=dl.value;
+    if(!goal||!d){calc.textContent=goal?'Pon una fecha límite y te calculo cuántas palabras al día necesitas.':'';return}
+    const [y,m,dd]=d.split('-').map(Number),n=new Date(),left=Math.round((new Date(y,m-1,dd)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)+1;
+    const done=totalWords('ms')-Math.max(0,wordsToday()),rem=Math.max(0,goal-done);
+    calc.textContent=left<1?'Esa fecha ya ha pasado.':rem===0?'Ya has llegado a la meta.':'Te faltan '+nf(rem)+' palabras y quedan '+left+' día'+(left>1?'s':'')+' (contando hoy): '+nf(Math.ceil(rem/left))+' palabras al día.';
+  };
+  [g,dl].forEach(x=>x.addEventListener('input',upd));upd();
+  const hist=S.p.hist||{};
+  const vals=Object.entries(hist).filter(([,v])=>v>0);
+  const last7=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return Math.max(0,hist[dayKey(d)]||0)});
+  const best=vals.reduce((a,[k,v])=>v>a[1]?[k,v]:a,['',0]);
+  const stats=h('div',{class:'lstats'},
+    h('div',{},h('b',{},nf(Math.max(0,wordsToday()))),h('small',{},'hoy')),
+    h('div',{},h('b',{},nf(last7.reduce((a,b)=>a+b,0))),h('small',{},'últimos 7 días')),
+    h('div',{},h('b',{},String(streakOf(hist))),h('small',{},'días seguidos')));
+  const tg=S.p.sessionGoal||deadlineTarget();
+  modal('Objetivos y progreso',h('div',{},
+    h('div',{class:'pchartw',html:progressChart(hist,tg)}),
+    stats,
+    best[1]?h('p',{class:'hint'},'Tu mejor día: '+nf(best[1])+' palabras ('+new Date(best[0]+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'})+'). Se cuentan palabras netas por día.'):h('p',{class:'hint'},'El historial empieza a llenarse desde hoy.'),
+    h('p',{class:'hint'},'Manuscrito: '+nf(totalWords('ms'))+' palabras.'),
+    h('label',{class:'lb'},'Palabras del manuscrito completo (meta)'),g,
+    h('label',{class:'lb'},'Fecha límite (opcional)'),dl,calc,
+    h('label',{class:'lb'},'Palabras por día (si lo dejas vacío y hay fecha límite, se calcula solo)'),sg),
     [{t:'Cancelar'},{t:'Guardar',cls:'pri',fn:async()=>{
-      S.p.goal=parseInt(g.value)||0;S.p.sessionGoal=parseInt(sg.value)||0;await touchProject();updateBar();renderBinder()}}]);
+      S.p.goal=parseInt(g.value)||0;S.p.sessionGoal=parseInt(sg.value)||0;S.p.deadline=dl.value||'';
+      await touchProject();updateBar();renderBinder()}}]);
 }
 
 /* ---------- ajustes de aspecto ---------- */
@@ -204,6 +278,7 @@ function applyPrefs(){
   r.style.setProperty('--ed-lh',Pref.get('lh',1.7));
   r.style.setProperty('--ed-w',Pref.get('width',680)+'px');
   document.body.classList.toggle('dropcap',!!Pref.get('dropcap',false));
+  if(typeof focusAssist==='function')focusAssist();
   const m=$('meta[name=theme-color]');if(m)m.content={light:'#fbf9f4',sepia:'#f0e6cf',dark:'#1a1d22'}[th];
 }
 function openAppearance(){
@@ -225,7 +300,9 @@ function openAppearance(){
     h('label',{class:'lb'},'Tamaño del texto'),range('size',14,28,1,19,'Tamaño'),
     h('label',{class:'lb'},'Interlineado'),range('lh',1.3,2.2,0.1,1.7,'Interlineado'),
     h('label',{class:'lb'},'Ancho de la columna'),range('width',480,980,20,680,'Ancho'),
-    h('label',{class:'lb'},'Letra capitular (primera letra grande)'),mkSeg('dropcap',[[false,'No'],[true,'Sí']],false)),[{t:'Listo',cls:'pri'}]);
+    h('label',{class:'lb'},'Letra capitular (primera letra grande)'),mkSeg('dropcap',[[false,'No'],[true,'Sí']],false),
+    h('label',{class:'lb'},'Modo concentración: mantener la línea que escribes en el centro'),mkSeg('typewriter',[[false,'No'],[true,'Sí']],false),
+    h('label',{class:'lb'},'Modo concentración: atenuar el resto del texto'),mkSeg('dim',[[false,'No'],[true,'Sí']],false)),[{t:'Listo',cls:'pri'}]);
 }
 
 /* ---------- datos del proyecto ---------- */
@@ -242,6 +319,8 @@ function mainMenu(){
     {t:'Buscar',i:'search',fn:openSearch},
     {t:'Objetivos de palabras',i:'target',fn:openGoals},
     {t:'Análisis de estilo',i:'list',fn:()=>setSide('style')},
+    {t:'Marcas del texto',i:'comment',fn:()=>setSide('marks')},
+    {t:'Consultar una ficha mientras escribes',i:'user',fn:()=>setSide('ref')},
     {t:'Glosario del proyecto',i:'book',fn:openGlossary},
     {t:'Maquetación del libro',i:'book',fn:openBook},
     {t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
