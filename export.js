@@ -41,6 +41,7 @@ function parseBlocks(html){
       if(n.nodeType===3){if(n.nodeValue)acc.push({t:n.nodeValue,...f})}
       else if(n.nodeType===1){
         if(n.tagName==='BR'){acc.push({br:true});continue}
+        if(n.tagName==='IMG'){acc.push({img:n.getAttribute('src')||'',alt:n.getAttribute('alt')||''});continue}
         const g={...f};
         if(n.tagName==='B')g.b=true;if(n.tagName==='I')g.i=true;if(n.tagName==='U')g.u=true;
         runs(n,g,acc);
@@ -50,7 +51,14 @@ function parseBlocks(html){
   };
   const map={P:'p',H1:'h1',H2:'h2',H3:'h3',BLOCKQUOTE:'q'};
   for(const el of doc.body.children){
-    const r=runs(el,{},[]).filter(x=>x.br||x.t.length);
+    const r=runs(el,{},[]).filter(x=>x.br||x.img||x.t.length);
+    if(r.some(x=>x.img)){
+      /* un párrafo con imágenes se reparte en bloques: texto antes, imagen, texto después */
+      let seg=[];
+      const flush=()=>{if(seg.map(x=>x.t||'').join('').trim())out.push({s:map[el.tagName]||'p',runs:seg});seg=[]};
+      for(const x of r){if(x.img){flush();out.push({s:'img',src:x.img,alt:x.alt})}else seg.push(x)}
+      flush();continue;
+    }
     const txt=r.map(x=>x.t||'').join('').trim();
     if(!txt)continue;
     if(el.tagName==='P'&&/^(\*\s*\*\s*\*|\*{3}|⁂|#|~\s*~\s*~|❦)$/.test(txt)){out.push({s:'sep',manual:true});continue}
@@ -107,6 +115,7 @@ function buildText(project,flat,md){
     else if(b.s==='h3')lines.push('',md?'#### '+b.text:b.text,'');
     else if(b.s==='sep')lines.push('','* * *','');
     else if(b.s==='q')lines.push((md?'> ':'    ')+runsTxt(b.runs),'');
+    else if(b.s==='img')lines.push(b.alt?'['+b.alt+']':'[imagen]','');
     else lines.push(runsTxt(b.runs),'');
   }
   return new Blob([lines.join('\n').replace(/\n{3,}/g,'\n\n')],{type:'text/plain;charset=utf-8'});

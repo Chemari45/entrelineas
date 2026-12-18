@@ -6,8 +6,33 @@ const TRIMS={
   bolsillo:{name:'Bolsillo · 11 × 18 cm',w:110,h:180,mt:15,mb:17,mx:13},
   estandar:{name:'Novela · 13 × 20 cm',w:130,h:200,mt:17,mb:19,mx:16},
   a5:{name:'A5 · 14,8 × 21 cm',w:148,h:210,mt:19,mb:21,mx:18},
-  grande:{name:'Grande · 15 × 23 cm',w:150,h:230,mt:20,mb:23,mx:19}
+  grande:{name:'Grande · 15 × 23 cm',w:150,h:230,mt:20,mb:23,mx:19},
+  kdp5x8:{name:'KDP · 5 × 8 in (12,7 × 20,3 cm)',w:127,h:203.2,mt:17,mb:19,mx:15},
+  kdp55x85:{name:'KDP · 5,5 × 8,5 in (14 × 21,6 cm)',w:139.7,h:215.9,mt:18,mb:20,mx:16},
+  kdp6x9:{name:'KDP · 6 × 9 in (15,2 × 22,9 cm)',w:152.4,h:228.6,mt:19,mb:21,mx:17}
 };
+
+/* Márgenes interiores mínimos de Amazon KDP según el número de páginas (Ayuda de KDP, «Establecer tamaño de página, sangrado y márgenes»).
+   Exterior, superior e inferior: mínimo 6,4 mm sin sangrado. */
+const KDP_BANDS=[[150,9.6,'24–150'],[300,12.7,'151–300'],[500,15.9,'301–500'],[700,19.1,'501–700'],[828,22.3,'701–828']];
+const kdpBand=pages=>KDP_BANDS.find(b=>pages<=b[0])||KDP_BANDS[KDP_BANDS.length-1];
+const kdpGutter=pages=>kdpBand(pages)[1];
+
+/* ---------- imágenes (data: URL → bytes y medidas) ---------- */
+function dataImg(url){
+  const m=/^data:image\/(jpeg|png|gif|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(url||'');
+  if(!m)return null;
+  const bin=atob(m[2]),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+  const type=m[1];let w=0,hh=0;
+  try{
+    if(type==='png'){w=((b[16]<<24)|(b[17]<<16)|(b[18]<<8)|b[19])>>>0;hh=((b[20]<<24)|(b[21]<<16)|(b[22]<<8)|b[23])>>>0}
+    else if(type==='jpeg'){let i=2;while(i<b.length-9){if(b[i]!==255){i++;continue}const mk=b[i+1];
+      if(mk>=0xC0&&mk<=0xCF&&mk!==0xC4&&mk!==0xC8&&mk!==0xCC){hh=(b[i+5]<<8)|b[i+6];w=(b[i+7]<<8)|b[i+8];break}
+      if(mk===0xFF){i++;continue}i+=2+((b[i+2]<<8)|b[i+3])}}
+    else if(type==='gif'){w=b[6]|(b[7]<<8);hh=b[8]|(b[9]<<8)}
+  }catch(e){}
+  return {bytes:b,type,ext:type==='jpeg'?'jpg':type,mime:'image/'+type,w:w||4,h:hh||3};
+}
 
 /* ---------- adornos ---------- */
 const ORN={
@@ -39,7 +64,8 @@ function bookCfg(){
   const g=k=>b[k]!=null?b[k]:st[k];
   return {style:BSTYLES[b.style]?b.style:'clasico',st,trim:TRIMS[b.trim]||TRIMS.estandar,trimId:TRIMS[b.trim]?b.trim:'estandar',
     label:g('label'),num:g('num'),orn:g('orn'),scene:g('scene'),dropcap:g('dropcap'),indent:g('indent'),justify:g('justify'),
-    front:{...BDEF.front,...(b.front||{})},back:{...BDEF.back,...(b.back||{})}};
+    front:{...BDEF.front,...(b.front||{})},back:{...BDEF.back,...(b.back||{})},
+    cover:b.cover||'',kdp:!!b.kdp,kdpPages:parseInt(b.kdpPages)||0,gutter:12.7,meta:{publisher:'',isbn:'',desc:'',...(b.meta||{})}};
 }
 function setBook(patch){S.p.book={...(S.p.book||{}),...patch};touchProject()}
 function setBookGroup(group,patch){const cur=(S.p.book&&S.p.book[group])||{};setBook({[group]:{...cur,...patch}})}
@@ -82,6 +108,7 @@ function blocksHtml(blocks,cfg){
     else if(b.s==='h3'){out+=`<h3>${X(b.text)}</h3>`;first=true;dcOk=false}
     else if(b.s==='sep'){out+=`<div class="sb">${ornHtml(cfg.scene)}</div>`;first=true;dcOk=false}
     else if(b.s==='q'){out+=`<blockquote>${runsHtml2(b.runs)}</blockquote>`}
+    else if(b.s==='img'){out+=`<figure class="im"><img src="${X(b.src)}" alt="${X(b.alt||'')}"/></figure>`;first=true;dcOk=false}
     else{
       const txt=b.runs.map(r=>r.t||'').join('').trim();
       const dc=cfg.dropcap&&dcOk&&/^\p{L}/u.test(txt);
@@ -94,13 +121,15 @@ function blocksHtml(blocks,cfg){
 const textLines=t=>(t||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
 function defaultCopyright(P){
   const y=new Date().getFullYear();
-  return '© '+y+(P.author?' '+P.author:'')+'\nTodos los derechos reservados.\nPrimera edición: '+new Date().toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const m=(P.book&&P.book.meta)||{};
+  return '© '+y+(P.author?' '+P.author:'')+'\nTodos los derechos reservados.\nPrimera edición: '+new Date().toLocaleDateString('es-ES',{month:'long',year:'numeric'})+(m.publisher?'\n'+m.publisher:'')+(m.isbn?'\nISBN: '+m.isbn:'');
 }
 
 /* Divide el libro en partes (portada, derechos, capítulos…). Cada parte es un archivo en el EPUB. */
 function bookParts(P,flat,cfg,o){
   const parts=[];
   const F=cfg.front,B=cfg.back;
+  if(o.front&&cfg.cover&&!o.noCover)parts.push({id:'cubierta',kind:'cover',title:'Cubierta',nav:false,html:`<div class="cvr"><img src="${cfg.cover}" alt="Cubierta de ${X(P.name)}"/></div>`});
   if(o.front){
     if(F.title)parts.push({id:'portada',kind:'front',title:'Portada',nav:false,html:`<div class="tp"><h1 class="tp-t">${X(P.name)}</h1>${F.subtitle?`<p class="tp-s">${X(F.subtitle)}</p>`:''}<div class="tp-o">${ornHtml(cfg.orn==='ninguno'?'estrellas':cfg.orn)}</div>${P.author?`<p class="tp-a">${X(P.author)}</p>`:''}</div>`});
     if(F.copyright)parts.push({id:'derechos',kind:'front',title:'Derechos',nav:false,html:`<div class="cp">${textLines(F.copyrightText||defaultCopyright(P)).map(l=>`<p>${X(l)}</p>`).join('')}</div>`});
@@ -128,6 +157,37 @@ function bookParts(P,flat,cfg,o){
     if(B.about.trim())parts.push({id:'autor',kind:'back',title:B.aboutTitle||'Sobre el autor',nav:true,html:`<header class="ch-head"><h1 class="ch-title">${X(B.aboutTitle||'Sobre el autor')}</h1><div class="ch-orn">${cfg.orn==='ninguno'?'':ornHtml(cfg.orn)}</div></header>${textLines(B.about).map((l,i)=>`<p class="${i?'':'first'}">${X(l)}</p>`).join('')}`});
   }
   return parts;
+}
+
+/* ---------- imágenes, portada y página impresa ---------- */
+function imgCss(cfg,target){
+  const T=cfg.trim,maxH=target==='epub'?'92vh':Math.round((T.h-T.mt-T.mb)*0.8)+'mm';
+  return `.im{margin:1.2em 0;text-align:center;break-inside:avoid;page-break-inside:avoid;text-indent:0}
+.im img{max-width:100%;max-height:${maxH};height:auto;width:auto}
+.cvr{margin:0;padding:0;text-align:center;text-indent:0}
+.cvr img{display:block;margin:0 auto;max-width:100%;max-height:${target==='epub'?'96vh':Math.round((T.h-T.mt-T.mb)*0.95)+'mm'}}`;
+}
+function printPageCss(cfg){
+  const T=cfg.trim,g=cfg.gutter||12.7,inner=Math.max(g+1,T.mx);
+  let css=`@page{size:${T.w}mm ${T.h}mm;margin:${T.mt}mm ${T.mx}mm ${T.mb}mm}
+.book p{orphans:2;widows:2}`;
+  if(cfg.kdp){
+    /* modo imprenta: páginas enfrentadas con margen interior de KDP y número de página (las páginas en blanco para empezar en impar las añade printBookStyled) */
+    css+=`
+@page :right{margin:${T.mt}mm ${T.mx}mm ${T.mb}mm ${inner}mm}
+@page :left{margin:${T.mt}mm ${inner}mm ${T.mb}mm ${T.mx}mm}
+@page{@bottom-center{content:counter(page);font-family:${cfg.st.body};font-size:9pt;color:#555}}
+@page front{@bottom-center{content:none}}
+.kind-front,.kind-blank{page:front}
+.blk{height:1px}`;
+  }else if(cfg.cover){
+    css+=`
+@page cover{margin:0}
+.kind-cover{page:cover;break-after:page;page-break-after:always}
+.kind-cover .cvr{width:${T.w}mm;height:${T.h}mm;overflow:hidden}
+.kind-cover .cvr img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}`;
+  }
+  return css;
 }
 
 /* ---------- hoja de estilos del libro ---------- */
@@ -172,8 +232,8 @@ function bookCss(cfg,target){
 .toc-t{font-family:${head};text-align:center;font-size:1.4em;margin:2em 0 1.2em;font-weight:${st.head===SANS?'700':'400'}}
 .toc{list-style:none;padding:0;margin:0 8%;line-height:2}
 .toc li{text-indent:0}
-${target==='print'?`@page{size:${cfg.trim.w}mm ${cfg.trim.h}mm;margin:${cfg.trim.mt}mm ${cfg.trim.mx}mm ${cfg.trim.mb}mm}
-.book p{orphans:2;widows:2}`:''}
+${imgCss(cfg,target)}
+${target==='print'?printPageCss(cfg):''}
 `;
 }
 
@@ -182,9 +242,52 @@ function bookFlat(opts){
   const o={sceneTitles:false,pageBreak:true,...opts};
   return flatten(compile(null,o),o);
 }
-function printBookStyled(P,flat,cfg,o){
+/* En modo imprenta cada capítulo empieza en página impar y la página de derechos en par.
+   Los navegadores no respetan esos saltos al imprimir, así que se miden las páginas de cada parte y se añaden las páginas en blanco que haga falta. */
+const needsRecto=q=>q.kind==='chapter'||q.kind==='back'||['portada','dedicatoria','epigrafe','indice'].includes(q.id);
+async function planPages(cfg,flat,o){
+  const T=cfg.trim,px=v=>v*3.7795,inner=cfg.kdp?Math.max((cfg.gutter||12.7)+1,T.mx):T.mx;
+  const iw=Math.round(px(T.w-inner-T.mx)),ih=Math.round(px(T.h-T.mt-T.mb)),G=60;
+  const parts=bookParts(S.p,flat,cfg,{...o,noCover:true});
+  const host=h('div',{style:`position:fixed;left:-99999px;top:0;width:${iw}px;height:${ih}px;overflow:hidden;visibility:hidden`});
+  const sh=host.attachShadow({mode:'open'});
+  sh.innerHTML=`<style>.flow{width:${iw}px;height:${ih}px;column-width:${iw}px;column-gap:${G}px;column-fill:auto}${bookCss(cfg,'preview')}</style><div class="book flow">${parts.map(q=>`<section class="part kind-${q.kind} id-${q.id}">${q.html}</section>`).join('')}</div>`;
+  document.body.append(host);
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const fl=sh.querySelector('.flow'),l0=fl.getBoundingClientRect().left,step=iw+G;
+  const total=Math.max(1,Math.round((fl.scrollWidth+G)/step));
+  const starts=[...sh.querySelectorAll('.part')].map(el=>Math.max(0,Math.round((el.getBoundingClientRect().left-l0)/step)));
+  host.remove();
+  const blanks=new Set();let cur=1;/* número de la página en la que empezaría la siguiente parte (la 1 es impar) */
+  parts.forEach((q,i)=>{
+    const len=Math.max(1,(i+1<parts.length?starts[i+1]:total)-starts[i]);
+    if(cfg.kdp){
+      if(needsRecto(q)&&cur%2===0){blanks.add(q.id);cur++}
+      else if(q.id==='derechos'&&cur%2===1&&i>0){blanks.add(q.id);cur++}
+    }
+    cur+=len;
+  });
+  return {pages:cur-1,blanks};
+}
+const estimatePages=async(cfg,flat,o)=>(await planPages(cfg,flat,o)).pages;
+async function printBookStyled(P,flat,cfg,o){
+  let blanks=new Set();
+  if(cfg.kdp){
+    o={...o,noCover:true};/* KDP pide la cubierta en un archivo aparte */
+    let plan;
+    if(cfg.kdpPages){cfg={...cfg,gutter:kdpGutter(cfg.kdpPages)};plan=await planPages(cfg,flat,o)}
+    else{
+      cfg={...cfg,gutter:kdpBand(200)[1]};plan=await planPages(cfg,flat,o);
+      const g=kdpGutter(plan.pages);
+      if(g!==cfg.gutter){cfg={...cfg,gutter:g};plan=await planPages(cfg,flat,o)}
+    }
+    blanks=plan.blanks;
+    const pages=cfg.kdpPages||plan.pages;
+    toast('Modo KDP: unas '+pages+' páginas, margen interior de '+String(cfg.gutter).replace('.',',')+' mm. Comprueba el recuento real del PDF.');
+  }
   const parts=bookParts(P,flat,cfg,o);
-  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${X(P.name)}</title><style>${bookCss(cfg,'print')}</style></head><body class="book">${parts.map(p=>`<section class="part">${p.html}</section>`).join('')}</body></html>`;
+  const sec=q=>(blanks.has(q.id)?'<section class="part kind-blank"><div class="blk">&#160;</div></section>':'')+`<section class="part kind-${q.kind} id-${q.id}">${q.html}</section>`;
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${X(P.name)}</title><style>${bookCss(cfg,'print')}</style></head><body class="book">${parts.map(sec).join('')}</body></html>`;
   const fr=h('iframe',{style:'position:fixed;right:0;bottom:0;width:0;height:0;border:0',srcdoc:html,title:'Impresión'});
   fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){toast('No se pudo abrir el cuadro de impresión')}setTimeout(()=>fr.remove(),60000)},400)};
   document.body.append(fr);
@@ -195,19 +298,36 @@ function buildEpubBook(P,flat,cfg,o){
   const parts=bookParts(P,flat,cfg,o);
   const id='urn:uuid:'+([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
   const xh=(title,inner)=>`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es" xml:lang="es"><head><meta charset="utf-8"/><title>${X(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body class="book"><section class="part">${inner}</section></body></html>`;
-  const files=[],manifest=[],spine=[],nav=[];
+  const files=[],manifest=[],spine=[],nav=[],imgs=[],imgMap=new Map();
+  /* las imágenes incrustadas (data:) pasan a ser archivos del libro */
+  const ext=html=>html.replace(/src="(data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/=]+)"/g,(m,url)=>{
+    let r=imgMap.get(url);
+    if(!r){
+      const d=dataImg(url);if(!d)return 'src=""';
+      const k=imgs.length+1;
+      r={href:'img/im'+k+'.'+d.ext,id:url===cfg.cover?'cover-img':'im'+k,mime:d.mime,bytes:d.bytes,cover:url===cfg.cover};
+      imgMap.set(url,r);imgs.push(r);
+    }
+    return 'src="'+r.href+'"';
+  });
   parts.forEach((p,i)=>{
     const fn=`p${String(i+1).padStart(3,'0')}.xhtml`;
-    files.push({name:'OEBPS/'+fn,data:xh(p.title,p.html)});
+    files.push({name:'OEBPS/'+fn,data:xh(p.title,ext(p.html))});
     manifest.push(`<item id="p${i}" href="${fn}" media-type="application/xhtml+xml"/>`);
     spine.push(`<itemref idref="p${i}"/>`);
     if(p.nav)nav.push(`<li><a href="${fn}">${X(p.title||'Sin título')}</a></li>`);
   });
+  imgs.forEach(r=>{
+    files.push({name:'OEBPS/'+r.href,data:r.bytes});
+    manifest.push(`<item id="${r.id}" href="${r.href}" media-type="${r.mime}"${r.cover?' properties="cover-image"':''}/>`);
+  });
   const modified=new Date().toISOString().replace(/\.\d+Z$/,'Z');
+  const M=cfg.meta;
+  const extraMeta=(M.publisher?`<dc:publisher>${X(M.publisher)}</dc:publisher>`:'')+(M.desc?`<dc:description>${X(M.desc)}</dc:description>`:'')+(M.isbn?`<dc:identifier>urn:isbn:${X(M.isbn.replace(/[^0-9Xx-]/g,''))}</dc:identifier>`:'')+(imgMap.has(cfg.cover)?'<meta name="cover" content="cover-img"/>':'');
   return Zip.build([
     {name:'mimetype',data:'application/epub+zip'},
     {name:'META-INF/container.xml',data:'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'},
-    {name:'OEBPS/content.opf',data:`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bid">${id}</dc:identifier><dc:title>${X(P.name)}</dc:title><dc:language>es</dc:language>${P.author?`<dc:creator>${X(P.author)}</dc:creator>`:''}<meta property="dcterms:modified">${modified}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>${manifest.join('')}</manifest><spine>${spine.join('')}</spine></package>`},
+    {name:'OEBPS/content.opf',data:`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bid">${id}</dc:identifier><dc:title>${X(P.name)}</dc:title><dc:language>es</dc:language>${P.author?`<dc:creator>${X(P.author)}</dc:creator>`:''}${extraMeta}<meta property="dcterms:modified">${modified}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>${manifest.join('')}</manifest><spine>${spine.join('')}</spine></package>`},
     {name:'OEBPS/nav.xhtml',data:`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es"><head><meta charset="utf-8"/><title>Índice</title></head><body><nav epub:type="toc"><h1>Índice</h1><ol>${nav.join('')}</ol></nav></body></html>`},
     {name:'OEBPS/style.css',data:bookCss(cfg,'epub')},
     ...files
@@ -234,6 +354,21 @@ function buildDocxBook(P,flat,cfg,o){
   const F=cfg.front,B=cfg.back;
   let firstPart=true;
   const startPage=()=>{const x=firstPart?'':pb;firstPart=false;return x};
+  /* imágenes: cada una es un archivo en word/media enlazado desde document.xml.rels */
+  const media=[],mediaMap=new Map();
+  const EMU=36000;
+  const imgPara=(url,alt,fitH,ppr='')=>{
+    const d=dataImg(url);if(!d)return '';
+    let m=mediaMap.get(url);
+    if(!m){m={rid:'rIdImg'+(media.length+1),name:'image'+(media.length+1)+'.'+d.ext,d};mediaMap.set(url,m);media.push(m)}
+    const maxW=(T.w-2*T.mx)*EMU,maxH=(T.h-T.mt-T.mb)*fitH*EMU;
+    let cx=d.w*9525,cy=d.h*9525;const k=Math.min(1,maxW/cx,maxH/cy);
+    if(fitH>=.9)/* cubierta: ocupa todo el área de texto */{const kk=Math.min(maxW/cx,maxH/cy);cx=Math.round(cx*kk);cy=Math.round(cy*kk)}
+    else{cx=Math.round(cx*k);cy=Math.round(cy*k)}
+    const id=media.indexOf(m)+1;
+    return `<w:p><w:pPr>${ppr}<w:keepLines/><w:spacing w:before="240" w:after="240"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Imagen ${id}" descr="${X(alt||'')}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${m.name}" descr="${X(alt||'')}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${m.rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  };
+  if(o.front&&cfg.cover&&!o.noCover){body.push(imgPara(cfg.cover,'Cubierta de '+P.name,.95));firstPart=false}
   if(o.front){
     if(F.title){
       body.push(wPara(`${startPage()}<w:spacing w:before="3200" w:after="240"/><w:jc w:val="center"/>`,wRun({t:cfg.st.upper?P.name.toUpperCase():P.name},{sz:60,head:true,i:cfg.st.italicHead,b:cfg.st.head===SANS})));
@@ -279,6 +414,8 @@ function buildDocxBook(P,flat,cfg,o){
       body.push(plain(b.text||' ','<w:keepNext/><w:spacing w:before="360" w:after="200"/><w:jc w:val="center"/><w:outlineLvl w:val="1"/>',{sz:32,head:true,b:true}));afterHead=true;
     }else if(b.s==='h3'){
       body.push(plain(b.text||' ','<w:keepNext/><w:spacing w:before="240" w:after="160"/><w:jc w:val="center"/><w:outlineLvl w:val="2"/>',{sz:26,head:true,b:true}));afterHead=true;
+    }else if(b.s==='img'){
+      body.push(imgPara(b.src,b.alt,.8));afterHead=true;
     }else if(b.s==='sep'){
       body.push(plain(orn(cfg.scene)||' ','<w:spacing w:before="280" w:after="280"/><w:jc w:val="center"/>',{sz:24,color:'8A7345'}));afterHead=true;
     }else if(b.s==='q'){
@@ -299,12 +436,14 @@ function buildDocxBook(P,flat,cfg,o){
     if(B.about.trim())backPart(B.aboutTitle||'Sobre el autor',B.about);
   }
   const sect=`<w:sectPr><w:pgSz w:w="${mm(T.w)}" w:h="${mm(T.h)}"/><w:pgMar w:top="${mm(T.mt)}" w:right="${mm(T.mx)}" w:bottom="${mm(T.mb)}" w:left="${mm(T.mx)}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>`;
-  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}${sect}</w:body></w:document>`;
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body.join('')}${sect}</w:body></w:document>`;
   return Zip.build([
-    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'},
+    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+[...new Set(media.map(m=>m.d.ext+'|'+m.d.mime))].map(x=>{const [e,t]=x.split('|');return `<Default Extension="${e}" ContentType="${t}"/>`}).join('')+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'},
     {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'},
     {name:'docProps/core.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${X(P.name)}</dc:title><dc:creator>${X(P.author||'')}</dc:creator><dc:language>es-ES</dc:language></cp:coreProperties>`},
-    {name:'word/document.xml',data:doc}
+    {name:'word/document.xml',data:doc},
+    ...(media.length?[{name:'word/_rels/document.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+media.map(m=>`<Relationship Id="${m.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join('')+'</Relationships>'},
+      ...media.map(m=>({name:'word/media/'+m.name,data:m.d.bytes}))]:[])
   ],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 
@@ -354,7 +493,7 @@ async function openBook(){
 .vp{width:${iw}px;height:${ih}px;overflow:hidden}
 .flow{width:${iw}px;height:${ih}px;column-width:${iw}px;column-gap:${G}px;column-fill:auto;transition:transform .22s ease}
 ${bookCss(cfg,'preview')}
-</style><div class="pg"><div class="vp"><div class="book flow">${parts.map(p=>`<section class="part" data-id="${p.id}" data-t="${X(p.title)}">${p.html}</section>`).join('')}</div></div></div>`;
+</style><div class="pg"><div class="vp"><div class="book flow">${parts.map(p=>`<section class="part kind-${p.kind} id-${p.id}" data-id="${p.id}" data-t="${X(p.title)}">${p.html}</section>`).join('')}</div></div></div>`;
     fit();
     const flow=shadow.querySelector('.flow');
     requestAnimationFrame(()=>{
@@ -365,7 +504,7 @@ ${bookCss(cfg,'preview')}
       jump.innerHTML='';
       jump.append(h('option',{value:'0'},'Ir a…'));
       chapPages.forEach(c=>jump.append(h('option',{value:String(c.p)},c.t+' · p. '+(c.p+1))));
-      page=Math.min(page,pages-1);go(page);
+      page=Math.min(page,pages-1);go(page);updKdp();
       requestAnimationFrame(()=>{flow.style.transition=''});
     });
   }
@@ -385,6 +524,15 @@ ${bookCss(cfg,'preview')}
     setBox.innerHTML='';
     const upd=patch=>{setBook(patch);drawSet();redraw()};
     const ornOpts=Object.entries(ORN).map(([k,v])=>[k,v.name]);
+    const coverInp=h('input',{type:'file',accept:'image/*',style:'display:none'});
+    coverInp.onchange=async()=>{const f=coverInp.files[0];if(!f)return;
+      try{const url=await resizeImage(f,2000,.88);setBook({cover:url});drawSet();redraw()}catch(e){toast('No se pudo leer esa imagen')}};
+    const coverCtl=h('div',{class:'bk-cover'},
+      cfg.cover?h('img',{src:cfg.cover,alt:'Portada actual'}):h('div',{class:'bk-cv0'},'Sin imagen'),
+      h('div',{class:'bk-cvb'},h('button',{class:'btn sm',onclick:()=>coverInp.click()},cfg.cover?'Cambiar imagen':'Elegir imagen'),
+        cfg.cover?h('button',{class:'btn sm',onclick:()=>{setBook({cover:''});drawSet();redraw()}},'Quitar'):null,coverInp));
+    const pagesInp=h('input',{class:'fld',type:'number',min:24,max:828,placeholder:'Vacío = se calcula solo',value:cfg.kdpPages||''});
+    pagesInp.addEventListener('input',()=>{setBook({kdpPages:parseInt(pagesInp.value)||0});updKdp()});
     const styles=h('div',{class:'bk-styles'},Object.entries(BSTYLES).map(([id,s])=>h('button',{class:'bk-st'+(cfg.style===id?' on':''),
       onclick:()=>{S.p.book={...(S.p.book||{}),style:id,label:null,num:null,orn:null,scene:null,dropcap:null,indent:null,justify:null};touchProject();drawSet();redraw()}},
       h('div',{class:'spec',style:`font-family:${s.head};text-align:${s.align};${s.italicHead?'font-style:italic;':''}`},
@@ -404,6 +552,12 @@ ${bookCss(cfg,'preview')}
       field('Párrafos',seg([[true,'Con sangría'],[false,'Separados']],cfg.indent,v=>upd({indent:v}))),
       field('Alineación',seg([[true,'Justificado'],[false,'A la izquierda']],cfg.justify,v=>upd({justify:v}))),
       field('Separador de escena',seg(ornOpts,cfg.scene,v=>upd({scene:v})),'Se pone solo entre escenas. También puedes insertar uno a mano con el botón ❦ de la barra del editor.'),
+      h('h3',{},'Edición en papel'),
+      sw('Modo imprenta para Amazon KDP: páginas enfrentadas, margen interior según el número de páginas, capítulos en página impar y número de página (solo PDF)',cfg.kdp,v=>setBook({kdp:v})),
+      cfg.kdp?field('Número de páginas del libro',pagesInp):null,
+      cfg.kdp?h('p',{class:'hint',id:'kdpinfo'}):null,
+      h('h3',{},'Portada'),
+      field('Imagen de portada',coverCtl,'Se usa como primera página del PDF, del EPUB (también como cubierta en las librerías) y del Word. Mejor vertical y con proporción de libro.'),
       h('h3',{},'Páginas preliminares'),
       sw('Portada con título y autor',F.title,v=>setBookGroup('front',{title:v})),
       F.title?field('Subtítulo',text(F.subtitle,'Opcional',v=>setBookGroup('front',{subtitle:v}))):null,
@@ -413,11 +567,20 @@ ${bookCss(cfg,'preview')}
       field('Epígrafe',text(F.epigraph,'Una cita que abra el libro',v=>setBookGroup('front',{epigraph:v}),3)),
       field('Autor del epígrafe',text(F.epigraphBy,'Autor, obra',v=>setBookGroup('front',{epigraphBy:v}))),
       sw('Índice de capítulos',F.toc,v=>setBookGroup('front',{toc:v})),
+      h('h3',{},'Datos de edición'),
+      field('Editorial o sello',text(cfg.meta.publisher,'Opcional',v=>setBookGroup('meta',{publisher:v}))),
+      field('ISBN',text(cfg.meta.isbn,'Opcional',v=>setBookGroup('meta',{isbn:v})),'Se añade a la página de derechos (si usas el texto por defecto) y a los metadatos del EPUB.'),
+      field('Descripción corta',text(cfg.meta.desc,'Para los metadatos del EPUB',v=>setBookGroup('meta',{desc:v}),3)),
       h('h3',{},'Páginas finales'),
       field('Agradecimientos',text(B.ack,'Gracias a…',v=>setBookGroup('back',{ack:v}),4)),
       field('Sobre el autor',text(B.about,'Unas líneas sobre ti',v=>setBookGroup('back',{about:v}),4)),
       h('p',{class:'hint',style:'margin:18px 0 40px'},'Los cambios se guardan solos en el proyecto. La vista previa es aproximada: el reparto de páginas puede variar un poco en el PDF o en un lector de libros electrónicos.'));
-    setBox.scrollTop=keep;
+    setBox.scrollTop=keep;updKdp();
+  }
+  function updKdp(){
+    const el=setBox.querySelector('#kdpinfo');if(!el)return;
+    const cfg=bookCfg(),est=cfg.kdpPages||Math.max(24,pages),b=kdpBand(est);
+    el.textContent='Páginas '+(cfg.kdpPages?'indicadas':'estimadas')+': '+est+'. Margen interior mínimo de KDP para ese tramo ('+b[2]+' págs.): '+String(b[1]).replace('.',',')+' mm. Los mínimos exterior, superior e inferior son 6,4 mm; aquí son mayores. La portada no entra en el PDF: KDP pide la cubierta en un archivo aparte, con las medidas de su calculadora. La vista previa no refleja las páginas enfrentadas.';
   }
 
   const tabs=h('div',{class:'bk-tabs'},

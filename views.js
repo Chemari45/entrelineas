@@ -326,6 +326,7 @@ function mainMenu(){
     {t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
     {t:'Importar Word, texto o Markdown',i:'download',fn:openImport},
     {t:'Copia de seguridad',i:'book',fn:openBackup},
+    {t:'Recorrido de la aplicación',i:'quill',fn:openTour},
     {t:'Datos del proyecto',i:'edit',fn:openProjectInfo},
     {t:'Aspecto del editor',i:'gear',fn:openAppearance},
     {t:'Modo concentración',i:'expand',fn:()=>{S.ui.focus=true;render({keepCenter:true})}},
@@ -339,6 +340,7 @@ async function showHome(){
   $('#app').hidden=true;
   const home=$('#home');home.hidden=false;home.innerHTML='';
   const projects=(await DB.all('projects')).sort((a,b)=>b.updated-a.updated);
+  if(!projects.length&&!Pref.get('tourDone',false))setTimeout(openTour,500);
   const items=await DB.all('items');
   const wc={};for(const i of items)if(!i.trashed&&i.section==='ms')wc[i.project]=(wc[i.project]||0)+(i.words||0);
   const menu=p=>sheet(p.name,[
@@ -356,7 +358,9 @@ async function showHome(){
       h('div',{class:'hact'},
         h('button',{class:'btn pri',onclick:newProjectDialog},'Nuevo proyecto'),
         h('button',{class:'btn',onclick:openImport},'Importar Word o texto'),
-        h('button',{class:'btn',onclick:importBackup},'Importar copia')),
+        h('button',{class:'btn',onclick:importBackup},'Importar copia'),
+        h('button',{class:'btn',onclick:createExample},'Proyecto de ejemplo'),
+        h('button',{class:'btn',onclick:openTour},'Recorrido')),
       h('div',{class:'shelf'},
         projects.map(p=>h('div',{class:'pbook'},
           h('button',{onclick:()=>openProject(p.id),'aria-label':'Abrir '+p.name},coverEl(p,wc[p.id]||0)),

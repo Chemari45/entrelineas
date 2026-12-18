@@ -11,6 +11,15 @@ function cleanHtml(html){
     for(const n of [...node.childNodes]){
       if(n.nodeType===3){out.append(doc.createTextNode(n.nodeValue));continue}
       if(n.nodeType!==1)continue;
+      if(n.tagName==='IMG'){
+        const src=n.getAttribute('src')||'';
+        if(/^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(src)){
+          const im=doc.createElement('img');im.setAttribute('src',src);
+          const al=n.getAttribute('alt');if(al)im.setAttribute('alt',al.slice(0,300));
+          out.append(im);
+        }
+        continue;
+      }
       let tag=keep[n.tagName];
       if(!tag&&n.tagName==='DIV')tag='p';
       if(!tag){
@@ -144,6 +153,7 @@ function toolbar(){
     b('<span class="tx">—</span>','Raya de diálogo',()=>{$('#ed').focus();document.execCommand('insertText',false,'—');onEdInput()}),
     b('<span class="tx">❦</span>','Salto de escena (separador)',sceneBreak),
     h('span',{class:'tsep'}),
+    b('image','Insertar una imagen',insertImage),
     b('comment','Añadir marca al texto seleccionado',addMark),
     b('mic','Dictar (por voz)',()=>Dict.toggle()),
     b('speaker','Leer en voz alta (desde el cursor)',()=>TTS.on?TTS.stop():TTS.start()),
@@ -224,3 +234,35 @@ function replaceInEditor(original,replacement){
   else document.execCommand('insertText',false,replacement);
   onEdInput();return true;
 }
+
+
+/* ---------- imágenes dentro del texto ---------- */
+function insertImage(){
+  const inp=h('input',{type:'file',accept:'image/*',style:'display:none'});
+  inp.onchange=async()=>{
+    const f=inp.files[0];inp.remove();if(!f)return;
+    try{
+      const url=await resizeImage(f,1400,.85);
+      const ed=$('#ed');if(!ed)return;
+      ed.focus();if(typeof restoreCaret==='function')restoreCaret();
+      document.execCommand('insertHTML',false,'<p><img src="'+url+'" alt=""></p><p><br></p>');
+      onEdInput();
+      toast('Imagen insertada. Pulsa sobre ella para ponerle texto alternativo o quitarla.');
+    }catch(err){toast('No se pudo leer esa imagen')}
+  };
+  document.body.append(inp);inp.click();
+}
+function imageMenu(img){
+  sheet('Imagen',[
+    {t:'Texto alternativo (para lectores de pantalla y EPUB)',i:'edit',fn:async()=>{
+      const v=await askText('Texto alternativo',img.getAttribute('alt')||'','Describe la imagen en una frase');
+      if(v!=null){img.setAttribute('alt',v);onEdInput()}}},
+    {t:'Quitar imagen',i:'trash',cls:'danger',fn:()=>{
+      const p=img.parentElement;img.remove();
+      if(p&&p!==$('#ed')&&!p.textContent.trim()&&!p.querySelector('img'))p.innerHTML='<br>';
+      onEdInput()}}]);
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t&&t.tagName==='IMG'&&t.closest&&t.closest('#ed'))imageMenu(t);
+});

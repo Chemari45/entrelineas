@@ -1,6 +1,6 @@
 'use strict';
 /* Entrelíneas · núcleo: utilidades, base de datos local, estado, ventanas */
-const VERSION='0.5.1';
+const VERSION='0.6.0';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -235,14 +235,15 @@ function avatar(it,size=40){
   else{d.textContent=(it.title||'?').trim().charAt(0).toUpperCase();d.style.background=`hsl(${hue(it.title)} 35% 45%)`}
   return d;
 }
-function resizeImage(file,max=480){
+function resizeImage(file,max=480,q=.82){
   return new Promise((res,rej)=>{
     const url=URL.createObjectURL(file),img=new Image();
     img.onload=()=>{
       const k=Math.min(1,max/Math.max(img.width,img.height));
-      const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      URL.revokeObjectURL(url);res(cv.toDataURL('image/jpeg',.82));
+      const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*k));cv.height=Math.max(1,Math.round(img.height*k));
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);/* los PNG transparentes no se vuelven negros */
+      cx.drawImage(img,0,0,cv.width,cv.height);
+      URL.revokeObjectURL(url);res(cv.toDataURL('image/jpeg',q));
     };
     img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('imagen'))};
     img.src=url;

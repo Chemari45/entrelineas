@@ -29,6 +29,8 @@ function paletteCommands(){
     {g:'Proyecto',t:'Objetivos de palabras',i:'target',fn:openGoals},
     {g:'Proyecto',t:'Maquetación del libro (estilo Vellum)',i:'book',fn:openBook},
     {g:'Proyecto',t:'Importar Word, texto o Markdown',i:'download',fn:openImport},
+    {g:'Proyecto',t:'Recorrido de la aplicación',i:'quill',fn:openTour},
+    {g:'Proyecto',t:'Crear el proyecto de ejemplo',i:'book',fn:createExample},
     {g:'Herramientas',t:'Análisis de estilo (repeticiones, muletillas…)',i:'list',fn:()=>setSide('style')},
     {g:'Herramientas',t:'Leer la escena en voz alta',i:'speaker',fn:()=>{goView('edit');setTimeout(()=>TTS.start(),150)}},
     {g:'Proyecto',t:'Glosario del proyecto',i:'book',fn:openGlossary},
