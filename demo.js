@@ -117,3 +117,18 @@ async function createExample(){
   await openProject(p.id);
   toast('Proyecto de ejemplo creado. Puedes borrarlo desde la pantalla de inicio.');
 }
+
+/* relaciones y hechos del proyecto de ejemplo */
+async function seedExampleExtras(r){
+  r.e1.when='Día 1';r.e2.when='Día 1';r.e3.when='Día 2';
+  S.p.rels=[
+    {id:uid(),a:r.amparo.id,b:r.leandro.id,type:'familia',note:'hija de'},
+    {id:uid(),a:r.leandro.id,b:r.rosa.id,type:'secreto',note:'un pasado que no contó'},
+    {id:uid(),a:r.amparo.id,b:r.rosa.id,type:'otro',note:'la busca sin conocerla'}
+  ];
+  S.p.events=[
+    {id:uid(),title:'Rosa posa para la fotografía',when:'1979',note:'Alguien fuera del encuadre sostiene la cámara.',links:[r.rosa.id,r.leandro.id]},
+    {id:uid(),title:'Entierro de Leandro',when:'Día -21',note:'Amparo no abre el taller en tres semanas.',links:[r.amparo.id,r.leandro.id]}
+  ];
+  await DB.putMany('items',[r.e1,r.e2,r.e3]);await DB.put('projects',S.p);
+}

@@ -70,6 +70,8 @@ function renderCenter(){
   if(S.view==='board')renderBoard(box);
   else if(S.view==='plot')renderPlot(box);
   else if(S.view==='out')renderOutline(box);
+  else if(S.view==='rel')renderRel(box);
+  else if(S.view==='time')renderTime(box);
   else renderEdit(box);
 }
 
@@ -110,6 +112,8 @@ function renderInspector(el){
     h('label',{class:'lb'},'Sinopsis'),syn,
     h('label',{class:'lb'},'Notas'),notes,
     h('label',{class:'lb'},'Estado'),st,
+    it.section==='ms'?h('label',{class:'lb'},'Cuándo ocurre (línea temporal)'):null,
+    it.section==='ms'?(()=>{const w=h('input',{class:'fld',value:it.when||'',placeholder:'1934-10-05, 1934 o Día 3'});w.addEventListener('change',()=>{it.when=w.value.trim();saveItem(it)});return w})():null,
     it.section==='ms'?h('label',{class:'chk'},inc,' Incluir al exportar'):null,
     h('div',{class:'lb'},'Instantáneas'),
     h('p',{class:'hint'},'Guardan una copia del texto para poder volver atrás.'),

@@ -6,6 +6,7 @@ function render(o={}){
   document.body.dataset.side=S.ui.side||'';
   document.body.classList.toggle('focus',!!S.ui.focus);
   $$('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+  {const on=$('#viewSeg button.on');if(on&&on.scrollIntoView&&!wide())on.scrollIntoView({inline:'nearest',block:'nearest'})}
   $('#projName').textContent=S.p?S.p.name:'';
   renderBinder();if(!o.keepCenter)renderCenter();renderBar();renderSide();
   if(typeof focusAssist==='function')focusAssist();
@@ -57,7 +58,7 @@ function wireHeader(){
     if(mod&&e.key.toLowerCase()==='f'&&!e.shiftKey){e.preventDefault();openSearch()}
     else if(mod&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}
     else if(mod&&e.key==='\\'){e.preventDefault();S.ui.binder=!S.ui.binder;render({keepCenter:true})}
-    else if(e.altKey&&!mod&&'1234'.includes(e.key)){e.preventDefault();goView(['edit','board','plot','out'][+e.key-1])}
+    else if(e.altKey&&!mod&&'123456'.includes(e.key)){e.preventDefault();goView(['edit','board','plot','out','rel','time'][+e.key-1])}
     if(e.key==='Escape'&&S.ui.focus){S.ui.focus=false;render({keepCenter:true})}
   });
   addEventListener('resize',debounce(()=>{if(S.p){document.body.dataset.wide=wide()?'1':'0'}},150));

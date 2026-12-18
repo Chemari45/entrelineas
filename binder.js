@@ -5,7 +5,7 @@ function selectItem(id,opts={}){
   flushSave();
   S.sel=id;Pref.set('sel_'+S.p.id,id);S.ai.selText='';
   const it=byId(id);
-  if(it&&it.kind==='text'&&(S.view==='board'||S.view==='plot'))S.view='edit';
+  if(it&&it.kind==='text'&&(S.view==='board'||S.view==='plot'||S.view==='time'))S.view='edit';
   if(!wide()&&it&&it.kind==='text')S.ui.binder=false;
   render();
 }

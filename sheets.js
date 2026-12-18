@@ -66,6 +66,7 @@ function sheetView(it){
     apps.length?h('div',{class:'chips'},apps.map(s=>h('button',{class:'chip sc',onclick:()=>{flushSave();S.sel=s.id;S.view='edit';render()}},
       h('span',{html:ico('file',13)}),s.title||'Sin título'))):
     h('p',{class:'hint'},'Aún no está vinculado a ninguna escena. Hazlo desde la escena, con «+ Personaje o lugar».'));
+  if(it.tpl==='character')wrap.append(relSection(it));
   wrap.append(h('div',{class:'lb'},'Notas libres'));
   return wrap;
 }
