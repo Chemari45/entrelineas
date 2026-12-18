@@ -9,7 +9,8 @@ const MODELS={
 };
 const PROV={claude:{name:'Claude',def:'claude-sonnet-5-5',key:'key',pref:'model'},gemini:{name:'Gemini',def:'gemini-3.8-flash',key:'gkey',pref:'gmodel'}};
 const aiProv=()=>Pref.get('provider','claude')==='gemini'?'gemini':'claude';
-const TIPOS={ortografia:'Ortografía',puntuacion:'Puntuación',gramatica:'Gramática',estilo:'Estilo',observacion:'Observación'};
+const TIPOS={ortografia:'Ortografía',puntuacion:'Puntuación',gramatica:'Gramática',estilo:'Estilo',observacion:'Observación',coherencia:'Coherencia'};
+const SOLO_NOTA=['observacion','coherencia'];
 const AUTO=['ortografia','puntuacion','gramatica'];
 S.ai={mode:'ambas',scope:'all',busy:false,results:[],item:null,msg:'',cost:0,selText:'',ctl:null};
 
@@ -33,7 +34,7 @@ const TOOL={
     required:['original','reemplazo','tipo','motivo']}}},required:['propuestas']}
 };
 
-function aiSystem(mode,styleNotes){
+function aiSystem(mode,styleNotes,terms){
   const base=`Eres un corrector ortotipográfico y editor de estilo profesional de textos literarios en español de España. Aplicas la Ortografía de la lengua española (RAE, 2010), la Gramática y el Diccionario panhispánico de dudas.
 
 Respetas la voz, el registro, el ritmo y las decisiones del autor, incluidos los usos deliberadamente irregulares (diálogos, regionalismos, fragmentos, repeticiones intencionadas, versos). No reescribes por gusto: propones solo lo que mejora el texto de forma defendible. Si algo está bien, lo dejas. No inventes problemas; es preferible devolver pocas propuestas acertadas que muchas dudosas.
@@ -48,13 +49,16 @@ Cuando propongas un cambio de estilo, que sea mínimo y conserve el significado 
   const modos={
     correccion:'\n\nTAREA: solo corrección. Ortografía y tildes, puntuación, concordancia, régimen preposicional, leísmo/laísmo/loísmo, dequeísmo/queísmo, gerundios incorrectos, tipografía de diálogos (raya, comillas), mayúsculas, signos de apertura. NO propongas cambios de estilo.',
     estilo:'\n\nTAREA: solo edición de estilo. Repeticiones cercanas de palabras, muletillas, abuso de adverbios en -mente, cacofonías, frases pesadas o ambiguas, tópicos y frases hechas, anglicismos innecesarios, ritmo, claridad, explicar en lugar de mostrar. NO corrijas ortografía ni puntuación salvo que afecte al sentido.',
-    ambas:'\n\nTAREA: corrección y edición de estilo. Primero lo que es error (ortografía, puntuación, gramática); después lo que es mejorable en estilo (repeticiones, muletillas, tópicos, ritmo, claridad).'
+    ambas:'\n\nTAREA: corrección y edición de estilo. Primero lo que es error (ortografía, puntuación, gramática); después lo que es mejorable en estilo (repeticiones, muletillas, tópicos, ritmo, claridad).',
+    coherencia:'\n\nTAREA: comprobar la coherencia. Recibirás FICHAS del autor (personajes, lugares, objetos) y el TEXTO de una escena. Señala solo contradicciones reales: datos del texto que chocan con una ficha (edad, aspecto, nombre, parentesco, lugar, objeto, hechos del pasado) y contradicciones internas del propio texto (por ejemplo, un personaje cambia de ropa o de lugar sin explicación). No señales nada que las fichas no digan ni inventes datos. Cada propuesta: original = fragmento EXACTO del TEXTO donde aparece la contradicción; reemplazo = cadena vacía; tipo = "coherencia"; motivo = qué dice la ficha (o el otro pasaje) y qué dice el texto. Si no hay contradicciones, devuelve una lista vacía.'
   };
   const notes=(styleNotes||'').trim();
   const fin=aiProv()==='gemini'
     ?'\n\nResponde únicamente con un objeto JSON con la clave "propuestas" (lista de propuestas). Máximo 40 propuestas por fragmento, ordenadas según aparecen en el texto.'
     :'\n\nResponde siempre llamando a la herramienta "propuestas". Máximo 40 propuestas por fragmento, ordenadas según aparecen en el texto.';
-  return base+modos[mode]+(notes?'\n\nNotas del autor sobre su estilo (respétalas y úsalas como criterio):\n'+notes:'')+fin;
+  const tm=(terms||[]).slice(0,150).join(', ');
+  return base+modos[mode]+(notes?'\n\nNotas del autor sobre su estilo (respétalas y úsalas como criterio):\n'+notes:'')+
+    (tm&&mode!=='coherencia'?'\n\nNombres propios y términos del autor que NO debes corregir ni proponer cambiar (están escritos así a propósito): '+tm+'.':'')+fin;
 }
 
 class AIError extends Error{constructor(status,msg,prov){super(msg);this.status=status;this.prov=prov||aiProv()}}
@@ -109,6 +113,20 @@ async function callGemini(system,user,signal){
 }
 const callAI=(system,user,signal)=>aiProv()==='gemini'?callGemini(system,user,signal):callClaude(system,user,signal);
 
+function fichasContext(text,it){
+  const low=norm(text);
+  const rel=S.items.filter(f=>!f.trashed&&f.section==='fi'&&f.kind==='text'&&f.tpl&&(
+    (it.links||[]).includes(f.id)||(f.title&&f.title.trim().length>=3&&low.includes(norm(f.title.trim())))));
+  let out='',words=0;
+  for(const f of rel){
+    const lines=(f.fields||[]).filter(x=>(x.value||'').trim()).map(x=>'- '+x.label+': '+x.value.trim().replace(/\s+/g,' '));
+    if(!lines.length)continue;
+    const block='FICHA ('+(TPL[f.tpl]?TPL[f.tpl].label:'Ficha')+'): '+f.title.trim()+'\n'+lines.join('\n')+'\n\n';
+    const w=countWords(block);if(words+w>5000)break;
+    out+=block;words+=w;
+  }
+  return out;
+}
 function chunkParagraphs(paras,maxWords=2200){
   const chunks=[];let cur=[],w=0;
   for(const p of paras){
@@ -129,28 +147,34 @@ async function runReview(){
   const it=byId(S.sel);
   if(!it||!$('#ed')){A.msg='Abre una escena en la vista de texto para revisarla.';renderSide();return}
   await flushSave();
-  const paras=A.scope==='sel'&&A.selText.trim()?A.selText.replace(/\r/g,'').split(/\n+/).filter(t=>t.trim()):editorParagraphs();
+  const paras=A.scope==='sel'&&A.mode!=='coherencia'&&A.selText.trim()?A.selText.replace(/\r/g,'').split(/\n+/).filter(t=>t.trim()):editorParagraphs();
   if(!paras.length){A.msg='No hay texto que revisar.';renderSide();return}
   if(aiProv()==='gemini'&&!Pref.get('gok',false)){
     if(!await ask('Con la capa gratuita de Gemini, Google puede usar lo que envíes para mejorar sus productos (así lo indica su página de precios). Se enviará el texto que vas a revisar. No uses este motor con textos que no quieras compartir. ¿Continuar?','Continuar'))return;
     Pref.set('gok',true);
   }
-  const chunks=chunkParagraphs(paras);
+  let pre='';
+  if(A.mode==='coherencia'){
+    pre=fichasContext(paras.join('\n'),it);
+    if(!pre){A.msg='No hay fichas con datos vinculadas o mencionadas en esta escena. Rellena las fichas de los personajes y lugares que aparecen.';renderSide();return}
+    pre='FICHAS DEL AUTOR:\n\n'+pre+'TEXTO DE LA ESCENA:\n\n';
+  }
+  const chunks=chunkParagraphs(paras,A.mode==='coherencia'?4500:2200);
   A.busy=true;A.msg='';A.results=[];A.item=it.id;A.cost=0;A.ctl=new AbortController();
   renderSide();
-  const sys=aiSystem(A.mode,S.p.styleNotes);
+  const sys=aiSystem(A.mode,S.p.styleNotes,protectedTerms());
   let dropped=0,trunc=false;
   try{
     for(let i=0;i<chunks.length;i++){
       A.msg=chunks.length>1?'Revisando parte '+(i+1)+' de '+chunks.length+'…':'Revisando…';
       renderSide();
-      const {proposals,usage,truncated}=await callAI(sys,chunks[i].join('\n\n'),A.ctl.signal);
+      const {proposals,usage,truncated}=await callAI(sys,pre+chunks[i].join('\n\n'),A.ctl.signal);
       trunc=trunc||truncated;
       const m=MODELS[aiModel()];
       if(m.inp!=null)A.cost+=((usage.input_tokens||0)*m.inp+(usage.output_tokens||0)*m.out)/1e6;
       for(const p of proposals){
         if(!p||typeof p.original!=='string'||!p.original.trim()||!TIPOS[p.tipo]){dropped++;continue}
-        if(p.tipo!=='observacion'&&p.reemplazo===p.original){continue}
+        if(!SOLO_NOTA.includes(p.tipo)&&p.reemplazo===p.original){continue}
         if(!findRange(p.original)){dropped++;continue}
         A.results.push({id:uid(),original:p.original,reemplazo:p.reemplazo||'',tipo:p.tipo,motivo:p.motivo||''});
       }
@@ -163,7 +187,7 @@ async function runReview(){
 }
 function dismissResult(id){S.ai.results=S.ai.results.filter(r=>r.id!==id);renderSide()}
 function acceptResult(r){
-  if(r.tipo==='observacion')return dismissResult(r.id);
+  if(SOLO_NOTA.includes(r.tipo))return dismissResult(r.id);
   if(replaceInEditor(r.original,r.reemplazo)){dismissResult(r.id)}
   else toast('No encuentro ese fragmento: el texto ha cambiado.');
 }
@@ -211,16 +235,17 @@ function renderClaude(el){
     return;
   }
   const segs=(key,opts)=>{
-    const w=h('div',{class:'segc'});
+    const w=h('div',{class:'segc wrap'});
     opts.forEach(([v,l,dis])=>w.append(h('button',{class:'sg'+(A[key]===v?' on':''),disabled:dis?'':null,onclick:()=>{A[key]=v;renderSide()}},l)));
     return w;
   };
   const selWords=countWords(A.selText);
   put(
     h('label',{class:'lb'},'Qué revisar'),
-    segs('mode',[['correccion','Corrección'],['estilo','Estilo'],['ambas','Ambas']]),
+    segs('mode',[['correccion','Corrección'],['estilo','Estilo'],['ambas','Ambas'],['coherencia','Coherencia con las fichas']]),
     h('label',{class:'lb'},'Dónde'),
-    segs('scope',[['all','Toda la escena'],['sel','Selección'+(selWords?' ('+selWords+')':''),!selWords]]),
+    segs('scope',[['all','Toda la escena'],['sel','Selección'+(selWords?' ('+selWords+')':''),!selWords||A.mode==='coherencia']]),
+    A.mode==='coherencia'?h('p',{class:'hint'},'Compara la escena con las fichas de los personajes y lugares que aparecen en ella. Solo señala contradicciones; no cambia nada.'):null,
     A.busy?h('button',{class:'btn',style:'margin-top:10px;width:100%',onclick:()=>A.ctl&&A.ctl.abort()},'Cancelar')
       :h('button',{class:'btn pri',style:'margin-top:10px;width:100%',onclick:runReview},'Revisar con '+PN),
     A.msg?h('p',{class:'aimsg',role:'status'},A.msg):null,
@@ -231,7 +256,7 @@ function renderClaude(el){
   if(auto>1)put(h('button',{class:'btn sm',style:'margin:6px 0',onclick:acceptAllAuto},'Aplicar las '+auto+' correcciones'));
   const list=h('div',{class:'airs'});
   for(const r of A.results){
-    const can=r.tipo!=='observacion';
+    const can=!SOLO_NOTA.includes(r.tipo);
     list.append(h('div',{class:'air t-'+r.tipo},
       h('div',{class:'ait'},h('span',{class:'badge'},TIPOS[r.tipo]),
         h('button',{class:'lnk sm',onclick:()=>gotoResult(r)},'Ver en el texto')),

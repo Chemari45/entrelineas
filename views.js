@@ -78,11 +78,22 @@ function renderSide(){
   const el=$('#side');el.innerHTML='';
   const mode=S.ui.side;
   el.classList.toggle('open',!!mode);
-  if(mode==='insp')renderInspector(el);
-  else if(mode==='claude')renderClaude(el);
+  const t=SIDE_TABS.find(x=>x.m===mode);
+  if(t&&typeof window[t.f]==='function')window[t.f](el);
+  if(typeof refreshHighlights==='function')refreshHighlights();
 }
+const SIDE_TABS=[
+  {m:'insp',t:'Ficha',i:'file',f:'renderInspector'},
+  {m:'claude',t:'IA',i:'spark',f:'renderClaude'},
+  {m:'style',t:'Estilo',i:'list',f:'renderStyle'},
+  {m:'marks',t:'Marcas',i:'comment',f:'renderMarks'},
+  {m:'ref',t:'Consulta',i:'user',f:'renderRef'}];
 function sideHead(title){
-  return h('div',{class:'sdh'},h('h2',{},title),iconBtn('x','Cerrar panel',()=>{S.ui.side='';render({keepCenter:true})}));
+  const tabs=SIDE_TABS.filter(t=>typeof window[t.f]==='function');
+  return h('div',{class:'sdhw'},
+    h('div',{class:'sdh'},h('h2',{},title),iconBtn('x','Cerrar panel',()=>{S.ui.side='';render({keepCenter:true})})),
+    h('div',{class:'stabs',role:'tablist'},tabs.map(t=>h('button',{class:'stab'+(S.ui.side===t.m?' on':''),role:'tab',title:t.t,'aria-selected':S.ui.side===t.m?'true':'false',
+      onclick:()=>{S.ui.side=t.m;if(!wide())S.ui.binder=false;render({keepCenter:true})}},h('span',{html:ico(t.i,15)}),h('em',{},t.t)))));
 }
 function renderInspector(el){
   const it=byId(S.sel);
@@ -230,8 +241,11 @@ function mainMenu(){
   sheet(S.p.name,[
     {t:'Buscar',i:'search',fn:openSearch},
     {t:'Objetivos de palabras',i:'target',fn:openGoals},
+    {t:'Análisis de estilo',i:'list',fn:()=>setSide('style')},
+    {t:'Glosario del proyecto',i:'book',fn:openGlossary},
     {t:'Maquetación del libro',i:'book',fn:openBook},
     {t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
+    {t:'Importar Word, texto o Markdown',i:'download',fn:openImport},
     {t:'Copia de seguridad',i:'book',fn:openBackup},
     {t:'Datos del proyecto',i:'edit',fn:openProjectInfo},
     {t:'Aspecto del editor',i:'gear',fn:openAppearance},
@@ -262,6 +276,7 @@ async function showHome(){
       h('p',{class:'hsub'},projects.length?'Elige uno para seguir escribiendo.':'Una novela, un relato, un poemario… Crea el proyecto y ponte a escribir.'),
       h('div',{class:'hact'},
         h('button',{class:'btn pri',onclick:newProjectDialog},'Nuevo proyecto'),
+        h('button',{class:'btn',onclick:openImport},'Importar Word o texto'),
         h('button',{class:'btn',onclick:importBackup},'Importar copia')),
       h('div',{class:'shelf'},
         projects.map(p=>h('div',{class:'pbook'},
@@ -281,16 +296,22 @@ function newProjectDialog(){
       await createProject(n.value.trim(),a.value.trim());}}]);
   setTimeout(()=>n.focus(),40);
 }
-async function createProject(name,author){
+async function createProject(name,author,plan){
   const p={id:uid(),name,author,created:Date.now(),updated:Date.now(),goal:0,sessionGoal:0,
     styleNotes:'Evita tópicos y frases hechas. Prefiero una voz humana, cercana y con carga emocional.'};
   await DB.put('projects',p);S.p=p;S.items=[];
   const mk=(kind,section,parent,title)=>{const it=newItemObj(kind,section,parent,title);S.items.push(it);reindex();return it};
-  const c1=mk('folder','ms',null,'Capítulo 1');
-  const e1=mk('text','ms',c1.id,'Escena 1');
+  let e1;
+  if(plan){
+    await insertChapters(plan);
+    e1=S.items.find(i=>i.kind==='text');
+  }else{
+    const c1=mk('folder','ms',null,'Capítulo 1');
+    e1=mk('text','ms',c1.id,'Escena 1');
+  }
   mk('folder','fi',null,'Personajes');mk('folder','fi',null,'Lugares');mk('folder','fi',null,'Notas');
   await DB.putMany('items',S.items);
-  Pref.set('sel_'+p.id,e1.id);
+  if(e1)Pref.set('sel_'+p.id,e1.id);
   await openProject(p.id);
 }
 async function deleteProject(p){

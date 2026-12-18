@@ -27,6 +27,7 @@ async function openProject(id){
   S.sel=sel;S.view='edit';S.ai.results=[];S.ai.msg='';
   S.ui.binder=wide();S.ui.side='';
   showApp();render();
+  setTimeout(backupNag,3500);
 }
 
 function setSide(mode){

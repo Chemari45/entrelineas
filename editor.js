@@ -65,6 +65,7 @@ function onEdInput(){
   clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,700);
   e.classList.toggle('empty',!e.textContent.length);
   updateBar();
+  if(typeof onTextChanged==='function')onTextChanged();
   const w=$('#bsw');if(w)w.textContent=nf(it.words)+' pal.';
 }
 addEventListener('pagehide',flushSave);
@@ -141,6 +142,8 @@ function toolbar(){
     b('<span class="tx">❝</span>','Cita',()=>fmt('block','blockquote')),
     b('<span class="tx">—</span>','Raya de diálogo',()=>{$('#ed').focus();document.execCommand('insertText',false,'—');onEdInput()}),
     b('<span class="tx">❦</span>','Salto de escena (separador)',sceneBreak),
+    h('span',{class:'tsep'}),
+    b('speaker','Leer en voz alta (desde el cursor)',()=>TTS.on?TTS.stop():TTS.start()),
     h('span',{class:'tsep'}),
     b('undo','Deshacer',()=>fmt('undo')),
     b('redo','Rehacer',()=>fmt('redo')));

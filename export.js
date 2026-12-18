@@ -149,39 +149,3 @@ async function openExport(){
       else download(buildText(S.p,flat,f==='md'),name+(f==='md'?'.md':'.txt'));
     }}]);
 }
-
-/* ---------- copias de seguridad ---------- */
-async function backupDownload(){
-  await flushSave();
-  const snaps=(await DB.all('snaps')).filter(s=>s.project===S.p.id);
-  const data={app:'entrelineas',version:1,exported:new Date().toISOString(),project:S.p,items:S.items,snaps};
-  download(new Blob([JSON.stringify(data)],{type:'application/json'}),slug(S.p.name)+' copia '+today()+'.json');
-  Pref.set('lastBackup',Date.now());
-  toast('Copia de seguridad descargada');
-}
-function openBackup(){
-  const last=Pref.get('lastBackup',0);
-  modal('Copia de seguridad',h('div',{},
-    h('p',{},'Tus textos viven solo en este dispositivo. Una copia de seguridad es un archivo que puedes guardar en Drive, enviarte por correo o pasar a otro móvil.'),
-    h('p',{class:'hint'},last?'Última copia descargada: '+fmtDate(last):'Todavía no has descargado ninguna copia.')),
-    [{t:'Importar…',fn:()=>{importBackup();return false}},{t:'Descargar copia',cls:'pri',fn:backupDownload}]);
-}
-function importBackup(){
-  const inp=h('input',{type:'file',accept:'.json,application/json',style:'display:none'});
-  inp.onchange=async()=>{
-    const f=inp.files[0];inp.remove();if(!f)return;
-    try{
-      const d=JSON.parse(await f.text());
-      if(d.app!=='entrelineas'||!d.project||!Array.isArray(d.items))throw new Error('formato');
-      const map={};d.items.forEach(i=>map[i.id]=uid());
-      const pid=uid();
-      const project={...d.project,id:pid,updated:Date.now(),name:d.project.name+(await DB.get('projects',d.project.id)?' (importado)':'')};
-      const items=d.items.map(i=>({...i,id:map[i.id],project:pid,parent:i.parent?map[i.parent]||null:null}));
-      const snaps=(d.snaps||[]).filter(s=>map[s.item]).map(s=>({...s,id:uid(),item:map[s.item],project:pid}));
-      await DB.put('projects',project);await DB.putMany('items',items);await DB.putMany('snaps',snaps);
-      toast('Proyecto importado');
-      await openProject(pid);
-    }catch(e){toast('Ese archivo no es una copia de Entrelíneas')}
-  };
-  document.body.append(inp);inp.click();
-}

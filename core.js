@@ -1,6 +1,6 @@
 'use strict';
 /* Entrelíneas · núcleo: utilidades, base de datos local, estado, ventanas */
-const VERSION='0.4.0';
+const VERSION='0.5.0';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -78,12 +78,13 @@ const DB={
   open(){
     if(this._p)return this._p;
     this._p=new Promise((res,rej)=>{
-      const r=indexedDB.open('entrelineas',1);
+      const r=indexedDB.open('entrelineas',2);
       r.onupgradeneeded=()=>{
-        const d=r.result;
-        d.createObjectStore('projects',{keyPath:'id'});
-        d.createObjectStore('items',{keyPath:'id'}).createIndex('project','project');
-        d.createObjectStore('snaps',{keyPath:'id'}).createIndex('item','item');
+        const d=r.result,has=n=>d.objectStoreNames.contains(n);
+        if(!has('projects'))d.createObjectStore('projects',{keyPath:'id'});
+        if(!has('items'))d.createObjectStore('items',{keyPath:'id'}).createIndex('project','project');
+        if(!has('snaps'))d.createObjectStore('snaps',{keyPath:'id'}).createIndex('item','item');
+        if(!has('meta'))d.createObjectStore('meta',{keyPath:'k'});
       };
       r.onsuccess=()=>res(r.result);
       r.onerror=()=>rej(r.error);
