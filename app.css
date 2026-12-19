@@ -612,3 +612,14 @@ body[data-side=ref]{--sw:430px}
   #viewSeg button{padding-left:8px;padding-right:8px}
 }
 @media (max-width:999px){#viewSeg{overflow-x:auto;scrollbar-width:none;max-width:100%}#viewSeg::-webkit-scrollbar{display:none}#viewSeg button{flex:none;white-space:nowrap}}
+
+/* indicador de actualización */
+.upd{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 11px 4px 9px;font:600 12.5px var(--sans,sans-serif);cursor:pointer;margin-right:6px}
+.upd i{width:11px;height:11px;border-radius:50%;background:#8a8f98;flex:none}
+.upd.ok i{background:#2e9e5b;box-shadow:0 0 0 3px rgba(46,158,91,.2)}
+.upd.new{border-color:#d33;color:#d33}
+.upd.new i{background:#d33;box-shadow:0 0 0 3px rgba(221,51,51,.25);animation:updp 1.4s infinite}
+@keyframes updp{50%{box-shadow:0 0 0 7px rgba(221,51,51,0)}}
+.hupd{position:absolute;top:14px;right:16px;z-index:3}
+.hhero{position:relative}
+@media (max-width:640px){.upd .ut{display:none}.upd{padding:6px}}

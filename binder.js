@@ -232,6 +232,7 @@ async function purge(all){
   const ids=all.map(x=>x.id);
   const snaps=(await DB.all('snaps')).filter(s=>ids.includes(s.item)).map(s=>s.id);
   await DB.delMany('items',ids);await DB.delMany('snaps',snaps);
+  {const t=Date.now();S.p.del=S.p.del||{};ids.forEach(i=>{S.p.del[i]=t});await touchProject()}
   S.items=S.items.filter(i=>!ids.includes(i.id));reindex();
 }
 async function emptyTrash(){

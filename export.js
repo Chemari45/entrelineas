@@ -122,7 +122,7 @@ function buildText(project,flat,md){
 }
 
 /* ---------- diálogo de exportación ---------- */
-async function openExport(){
+async function openExport(preset){
   await flushSave();
   const sel=S.sel&&byId(S.sel);
   const scope=h('select',{class:'fld'},
@@ -131,9 +131,10 @@ async function openExport(){
   const fmtSel=h('select',{class:'fld'},
     h('option',{value:'docx'},'Word (.docx)'),
     h('option',{value:'epub'},'Libro electrónico (.epub)'),
-    h('option',{value:'pdf'},'PDF (abre el cuadro de imprimir)'),
+    h('option',{value:'pdf'},'PDF o impresora (abre el cuadro de imprimir)'),
     h('option',{value:'txt'},'Texto plano (.txt)'),
     h('option',{value:'md'},'Markdown (.md)'));
+  if(preset)fmtSel.value=preset;
   const chk=(label,on)=>{const i=h('input',{type:'checkbox'});i.checked=on;return {i,el:h('label',{class:'chk'},i,' '+label)}};
   const front=chk('Incluir páginas preliminares (portada, derechos, dedicatoria…)',true),
     back=chk('Incluir agradecimientos y «sobre el autor»',true),

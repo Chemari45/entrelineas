@@ -125,7 +125,6 @@ function renderEdit(box){
     title,
     h('div',{class:'ttl-orn',html:ART.fleuron}),
     it.tpl&&TPL[it.tpl]?sheetView(it):null,
-    !it.tpl&&it.section==='ms'&&it.kind==='text'?linksRow(it):null,
     ed));
 }
 

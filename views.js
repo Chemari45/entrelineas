@@ -112,6 +112,8 @@ function renderInspector(el){
     h('label',{class:'lb'},'Sinopsis'),syn,
     h('label',{class:'lb'},'Notas'),notes,
     h('label',{class:'lb'},'Estado'),st,
+    it.section==='ms'&&it.kind==='text'&&!it.tpl?h('label',{class:'lb'},'Personajes y lugares de esta escena'):null,
+    it.section==='ms'&&it.kind==='text'&&!it.tpl?linksRow(it):null,
     it.section==='ms'?h('label',{class:'lb'},'Cuándo ocurre (línea temporal)'):null,
     it.section==='ms'?(()=>{const w=h('input',{class:'fld',value:it.when||'',placeholder:'1934-10-05, 1934 o Día 3'});w.addEventListener('change',()=>{it.when=w.value.trim();saveItem(it)});return w})():null,
     it.section==='ms'?h('label',{class:'chk'},inc,' Incluir al exportar'):null,
@@ -231,7 +233,7 @@ function progressChart(hist,target,days=30){
   if(target){const ty=y(target);svg+='<line x1="'+lp+'" x2="'+W+'" y1="'+ty.toFixed(1)+'" y2="'+ty.toFixed(1)+'" stroke="var(--gold)" stroke-dasharray="5 4"/><text x="'+(W-2)+'" y="'+(ty-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="var(--gold)">objetivo '+nf(target)+'</text>'}
   svg+='<text x="'+lp+'" y="'+(H-5)+'" font-size="10" fill="var(--muted)">'+labels[0].toLocaleDateString('es-ES',{day:'numeric',month:'short'})+'</text>';
   svg+='<text x="'+(W-2)+'" y="'+(H-5)+'" text-anchor="end" font-size="10" fill="var(--muted)">hoy</text>';
-  svg+='<text x="'+(lp-4)+'" y="12" text-anchor="end" font-size="10" fill="var(--muted)">'+nf(max)+'</text></svg>';
+  svg+='<text x="'+(lp-4)+'" y="12" text-anchor="end" font-size="10" fill="var(--muted)">'+(max>=10000?Math.round(max/1000)+'k':String(max))+'</text></svg>';
   return svg;
 }
 function openGoals(){
@@ -329,7 +331,9 @@ function mainMenu(){
     {t:'Maquetación del libro',i:'book',fn:openBook},
     {t:'Exportar (Word, EPUB, PDF, texto)',i:'download',fn:openExport},
     {t:'Importar Word, texto o Markdown',i:'download',fn:openImport},
+    {t:'Sincronizar entre dispositivos',i:'download',fn:openSync},
     {t:'Copia de seguridad',i:'book',fn:openBackup},
+    {t:'Imprimir…',i:'download',fn:()=>openExport('pdf')},
     {t:'Recorrido de la aplicación',i:'quill',fn:openTour},
     {t:'Datos del proyecto',i:'edit',fn:openProjectInfo},
     {t:'Aspecto del editor',i:'gear',fn:openAppearance},
@@ -354,6 +358,7 @@ async function showHome(){
   home.append(
     h('section',{class:'hhero'},
       h('div',{class:'hbrand'},h('span',{html:ART.logo}),h('div',{},h('h1',{},'Entrelíneas'),h('p',{},'Tu taller de escritura'))),
+      h('div',{class:'hupd'},Upd.btn()),
       h('div',{class:'hero-wrap',html:ART.hero}),
       quoteBlock()),
     h('section',{class:'hmain'},
@@ -363,6 +368,7 @@ async function showHome(){
         h('button',{class:'btn pri',onclick:newProjectDialog},'Nuevo proyecto'),
         h('button',{class:'btn',onclick:openImport},'Importar Word o texto'),
         h('button',{class:'btn',onclick:importBackup},'Importar copia'),
+        h('button',{class:'btn',onclick:openSync},Sync.on()?'Sincronización ✓':'Sincronizar dispositivos'),
         h('button',{class:'btn',onclick:createExample},'Proyecto de ejemplo'),
         h('button',{class:'btn',onclick:openTour},'Recorrido')),
       h('div',{class:'shelf'},
@@ -406,5 +412,7 @@ async function deleteProject(p){
   const items=await DB.by('items','project',p.id);
   const snaps=(await DB.all('snaps')).filter(s=>s.project===p.id);
   await DB.delMany('items',items.map(i=>i.id));await DB.delMany('snaps',snaps.map(s=>s.id));
-  await DB.del('projects',p.id);showHome();
+  await DB.del('projects',p.id);
+  if(typeof Sync!=='undefined')Sync.projGone(p.id);
+  showHome();
 }

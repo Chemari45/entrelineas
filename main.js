@@ -57,6 +57,7 @@ function wireHeader(){
     const mod=e.ctrlKey||e.metaKey;
     if(mod&&e.key.toLowerCase()==='f'&&!e.shiftKey){e.preventDefault();openSearch()}
     else if(mod&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}
+    else if(mod&&e.key.toLowerCase()==='p'&&!e.shiftKey&&S.p&&!$('#app').hidden){e.preventDefault();openExport('pdf')}
     else if(mod&&e.key==='\\'){e.preventDefault();S.ui.binder=!S.ui.binder;render({keepCenter:true})}
     else if(e.altKey&&!mod&&'123456'.includes(e.key)){e.preventDefault();goView(['edit','board','plot','out','rel','time'][+e.key-1])}
     if(e.key==='Escape'&&S.ui.focus){S.ui.focus=false;render({keepCenter:true})}

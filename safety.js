@@ -152,3 +152,45 @@ function importBackup(){
 }
 
 Auto.load().catch(()=>{});
+
+
+/* ---------- ¿hay una versión nueva? (verde = al día, rojo = actualización disponible) ---------- */
+const Upd={
+  state:'unk',latest:'',btns:new Set(),
+  btn(){
+    const b=h('button',{class:'upd unk',type:'button',onclick:()=>this.click()},h('i'),h('span',{class:'ut'}));
+    this.btns.add(b);this.paint(b);return b;
+  },
+  paint(b){
+    b.className='upd '+this.state;
+    const t={ok:'Al día',new:'Actualizar',unk:'Sin comprobar'}[this.state];
+    b.querySelector('.ut').textContent=t;
+    const tip={ok:'Tienes la última versión ('+VERSION+'). Pulsa para volver a comprobar.',new:'Hay una versión nueva. Pulsa para instalarla (se recarga la página; tu trabajo se guarda antes).',unk:'No se pudo comprobar (¿sin conexión?). Pulsa para reintentar.'}[this.state];
+    b.title=tip;b.setAttribute('aria-label',tip);
+  },
+  set(s){this.state=s;this.btns.forEach(b=>{if(b.isConnected)this.paint(b);else this.btns.delete(b)})},
+  async check(){
+    try{
+      const r=await fetch('sw.js?c='+Date.now(),{cache:'no-store'});
+      const m=/CACHE\s*=\s*'entrelineas-([\w.-]+)'/.exec(await r.text());
+      if(!m)return this.set('unk');
+      this.latest=m[1];this.set(m[1]===BUILD?'ok':'new');
+    }catch(e){this.set('unk')}
+  },
+  async click(){
+    if(this.state==='new'){
+      try{await flushSave()}catch(e){}
+      toast('Actualizando…');
+      try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+      try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+      location.reload();
+    }else{await this.check();toast(this.state==='ok'?'Estás al día (versión '+VERSION+')':'No se pudo comprobar la versión')}
+  }
+};
+function mountUpd(){
+  const slot=document.getElementById('updSlot');
+  if(slot&&!slot.firstChild)slot.append(Upd.btn());
+}
+mountUpd();Upd.check();
+setInterval(()=>Upd.check(),20*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')Upd.check()});

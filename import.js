@@ -190,11 +190,69 @@ function planImport(blocks,o){
 async function readManuscript(file){
   const name=file.name.toLowerCase();
   if(name.endsWith('.docx'))return parseDocx(await file.arrayBuffer());
+  if(name.endsWith('.pdf'))return parseText(await pdfToText(await file.arrayBuffer()),false);
   if(name.endsWith('.doc')||name.endsWith('.odt')||name.endsWith('.rtf'))throw new Error('formato');
   const buf=await file.arrayBuffer();
   let txt=new TextDecoder('utf-8',{fatal:false}).decode(buf);
   if(txt.includes('\uFFFD')){try{txt=new TextDecoder('windows-1252').decode(buf)}catch(e){}}
   return parseText(txt,/\.(md|markdown)$/.test(name));
+}
+
+/* ---------- PDF → texto (pdf.js, copia local en /vendor) ---------- */
+async function pdfToText(buf){
+  let pdfjs;
+  try{
+    pdfjs=await import('./vendor/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc=new URL('vendor/pdf.worker.min.mjs',document.baseURI).href;
+  }catch(e){throw new Error('pdfjs')}
+  const doc=await pdfjs.getDocument({data:new Uint8Array(buf)}).promise;
+  const pages=[];let chars=0;
+  for(let n=1;n<=doc.numPages;n++){
+    const pg=await doc.getPage(n),tc=await pg.getTextContent();
+    const its=tc.items.filter(i=>typeof i.str==='string'&&i.transform).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width||0,fs:Math.abs(i.transform[3])||Math.abs(i.transform[0])||10}));
+    its.sort((a,b)=>Math.abs(b.y-a.y)>2.5?b.y-a.y:a.x-b.x);
+    const lines=[];
+    for(const it of its){
+      const L=lines[lines.length-1];
+      if(L&&Math.abs(L.y-it.y)<=Math.max(2.5,it.fs*.35)){
+        const gap=it.x-L.x1;
+        L.t+=(gap>it.fs*.18&&!L.t.endsWith(' ')&&!it.s.startsWith(' ')?' ':'')+it.s;L.x1=Math.max(L.x1,it.x+it.w);L.fs=Math.max(L.fs,it.fs);
+      }else lines.push({t:it.s,x0:it.x,x1:it.x+it.w,y:it.y,fs:it.fs});
+    }
+    lines.forEach(l=>{l.t=l.t.replace(/\s+/g,' ').trim();chars+=l.t.length});
+    pages.push(lines.filter(l=>l.t));
+  }
+  if(chars<40*Math.max(1,Math.min(3,doc.numPages)))throw new Error('sintexto');
+  /* cabeceras, pies y números de página: líneas extremas que se repiten o son solo un número */
+  const norm=t=>t.replace(/\d+/g,'#').toLowerCase();
+  const seen={};
+  pages.forEach(ls=>{[ls[0],ls[ls.length-1]].filter(Boolean).forEach(l=>{const k=norm(l.t);seen[k]=(seen[k]||0)+1})});
+  const many=Math.max(3,pages.length*.3);
+  pages.forEach(ls=>{
+    while(ls.length&&(/^[\d\s·.\-–—ivxlcdm]{1,8}$/i.test(ls[0].t)&&/\d/.test(ls[0].t)||seen[norm(ls[0].t)]>=many))ls.shift();
+    while(ls.length&&(/^[\d\s·.\-–—]{1,8}$/.test(ls[ls.length-1].t)||seen[norm(ls[ls.length-1].t)]>=many))ls.pop();
+  });
+  /* párrafos */
+  const paras=[];let cur='';
+  const flush=()=>{if(cur.trim())paras.push(cur.trim());cur=''};
+  for(const ls of pages){
+    if(!ls.length)continue;
+    const left=ls.map(l=>l.x0).sort((a,b)=>a-b)[Math.floor(ls.length*.2)],right=Math.max(...ls.map(l=>l.x1));
+    const width=right-left;
+    ls.forEach((l,i)=>{
+      const prev=i?ls[i-1]:null;
+      const gap=prev?prev.y-l.y:0;
+      const indent=l.x0-left>l.fs*1.1;
+      const prevShort=prev&&(prev.x1-left)<width*.78&&/[.!?:»”"…)]$/.test(prev.t);
+      const bigGap=prev&&gap>l.fs*1.75;
+      if(!cur||i===0&&!/[,;a-záéíóúñ]$/i.test(cur)||indent||prevShort||bigGap||(i===0&&/[.!?»”"…]$/.test(cur))){flush();cur=l.t}
+      else if(/[A-Za-zÁÉÍÓÚáéíóúñÑüÜ]-$/.test(cur)&&/^[a-záéíóúñü]/.test(l.t))cur=cur.slice(0,-1)+l.t;
+      else cur+=' '+l.t;
+    });
+  }
+  flush();
+  /* títulos con letras espaciadas («C A P Í T U L O 1») */
+  return paras.map(t=>/^(?:\p{L} ){3,}\p{L}(?: \d+| [IVXLC]+)?$/u.test(t)?t.replace(/(\p{L}) (?=\p{L})/gu,'$1'):t).join('\n\n');
 }
 
 /* ---------- crear los elementos ---------- */
@@ -212,7 +270,7 @@ async function insertChapters(chapters){
 }
 
 function openImport(){
-  const inp=h('input',{type:'file',accept:'.docx,.txt,.md,.markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document',style:'display:none'});
+  const inp=h('input',{type:'file',accept:'.docx,.pdf,application/pdf,.txt,.md,.markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document',style:'display:none'});
   inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)importDialog(f)};
   document.body.append(inp);inp.click();
 }
@@ -220,7 +278,7 @@ async function importDialog(file){
   let blocks;
   try{blocks=await readManuscript(file)}
   catch(e){
-    toast(e.message==='formato'?'Guarda el archivo como .docx, .txt o .md y vuelve a probar':e.message==='nodecomp'?'Este navegador no puede abrir Word comprimido; guarda como .txt':'No he podido leer ese archivo');
+    toast(e.message==='formato'?'Guarda el archivo como .docx, .pdf, .txt o .md y vuelve a probar':e.message==='sintexto'?'Este PDF no tiene texto seleccionable (parece un escaneo). Haría falta pasarlo por un OCR antes de importarlo':e.message==='pdfjs'?'No se pudo cargar el lector de PDF; comprueba la conexión e inténtalo de nuevo':e.message==='nodecomp'?'Este navegador no puede abrir Word comprimido; guarda como .txt':'No he podido leer ese archivo');
     return;
   }
   if(!blocks.length){toast('El archivo no tiene texto');return}
