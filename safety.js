@@ -183,7 +183,7 @@ const Upd={
       toast('Actualizando…');
       try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
       try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
-      location.reload();
+      location.replace(location.pathname+'?v='+Date.now());
     }else{await this.check();toast(this.state==='ok'?'Estás al día (versión '+VERSION+')':'No se pudo comprobar la versión')}
   }
 };

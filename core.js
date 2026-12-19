@@ -1,7 +1,7 @@
 'use strict';
 /* Entrelíneas · núcleo: utilidades, base de datos local, estado, ventanas */
 const VERSION='0.8.0';
-const BUILD='v8';/* debe coincidir con CACHE de sw.js: así la app sabe si hay una versión más nueva */
+const BUILD='v12';/* debe coincidir con CACHE de sw.js: así la app sabe si hay una versión más nueva */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
