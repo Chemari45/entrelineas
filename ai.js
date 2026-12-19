@@ -234,7 +234,7 @@ function renderClaude(el){
   put(h('label',{class:'lb',style:'margin-top:8px'},'Motor'),provSw);
   if(!AIKEY.get()){
     const k=h('input',{class:'fld',type:'password',placeholder:prov==='gemini'?'AQ.… o AIza…':'sk-ant-…',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':'Clave de la API'});
-    const ok=v=>prov==='gemini'?/^(AIza[\w-]{20,}|AQ\.[\w-]{20,})$/.test(v):/^sk-ant-/.test(v);
+    const ok=v=>prov==='gemini'?/^(AIza[\w-]{20,}|AQ\.[\w-]{20,})$/.test(v):v.length>=20;
     put(
       h('p',{style:'margin-top:14px'},prov==='gemini'?'Para que Gemini revise tus textos necesitas una clave gratuita de Google AI Studio.':'Para que Claude revise tus textos necesitas una clave de la API de Anthropic.'),
       prov==='gemini'?h('ol',{class:'steps'},
