@@ -222,7 +222,7 @@ async function pdfToText(buf){
     lines.forEach(l=>{l.t=l.t.replace(/\s+/g,' ').trim();chars+=l.t.length});
     pages.push(lines.filter(l=>l.t));
   }
-  if(chars<40*Math.max(1,Math.min(3,doc.numPages)))throw new Error('sintexto');
+  if(chars<40*Math.max(1,Math.min(3,doc.numPages)))return ocrPdf(doc);
   /* cabeceras, pies y números de página: líneas extremas que se repiten o son solo un número */
   const norm=t=>t.replace(/\d+/g,'#').toLowerCase();
   const seen={};
@@ -255,6 +255,40 @@ async function pdfToText(buf){
   return paras.map(t=>/^(?:\p{L} ){3,}\p{L}(?: \d+| [IVXLC]+)?$/u.test(t)?t.replace(/(\p{L}) (?=\p{L})/gu,'$1'):t).join('\n\n');
 }
 
+
+/* ---------- OCR para PDF escaneados (Tesseract.js, se carga solo si hace falta) ---------- */
+async function loadTesseract(){
+  if(window.Tesseract)return window.Tesseract;
+  await new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload=res;s.onerror=rej;document.head.append(s);
+  });
+  if(!window.Tesseract)throw new Error('ocr');
+  return window.Tesseract;
+}
+async function ocrPdf(doc){
+  let T;
+  try{T=await loadTesseract()}catch(e){throw new Error('ocr')}
+  toast('PDF escaneado: leyendo las páginas con OCR. Puede tardar…');
+  const worker=await T.createWorker('spa');
+  const out=[];
+  try{
+    for(let n=1;n<=doc.numPages;n++){
+      toast('OCR: página '+n+' de '+doc.numPages+'…');
+      const pg=await doc.getPage(n);
+      const vp=pg.getViewport({scale:2});
+      const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      const {data}=await worker.recognize(cv);
+      if(data&&data.text&&data.text.trim())out.push(data.text.trim());
+    }
+  }finally{await worker.terminate()}
+  const txt=out.join('\n\n');
+  if(txt.replace(/\s/g,'').length<40)throw new Error('sintexto');
+  return txt;
+}
+
 /* ---------- crear los elementos ---------- */
 async function insertChapters(chapters){
   const made=[];
@@ -278,7 +312,7 @@ async function importDialog(file){
   let blocks;
   try{blocks=await readManuscript(file)}
   catch(e){
-    toast(e.message==='formato'?'Guarda el archivo como .docx, .pdf, .txt o .md y vuelve a probar':e.message==='sintexto'?'Este PDF no tiene texto seleccionable (parece un escaneo). Haría falta pasarlo por un OCR antes de importarlo':e.message==='pdfjs'?'No se pudo cargar el lector de PDF; comprueba la conexión e inténtalo de nuevo':e.message==='nodecomp'?'Este navegador no puede abrir Word comprimido; guarda como .txt':'No he podido leer ese archivo');
+    toast(e.message==='formato'?'Guarda el archivo como .docx, .pdf, .txt o .md y vuelve a probar':e.message==='sintexto'?'No he podido leer texto en este PDF, ni siquiera con OCR. Puede estar borroso o vacío':e.message==='ocr'?'No se pudo cargar el OCR; comprueba la conexión e inténtalo de nuevo':e.message==='pdfjs'?'No se pudo cargar el lector de PDF; comprueba la conexión e inténtalo de nuevo':e.message==='nodecomp'?'Este navegador no puede abrir Word comprimido; guarda como .txt':'No he podido leer ese archivo');
     return;
   }
   if(!blocks.length){toast('El archivo no tiene texto');return}
