@@ -32,7 +32,7 @@ function paletteCommands(){
     {g:'Herramientas',t:'Modo concentración',i:'expand',fn:()=>{S.ui.focus=true;render({keepCenter:true})}},
     {g:'Proyecto',t:'Objetivos de palabras',i:'target',fn:openGoals},
     {g:'Proyecto',t:'Maquetación del libro (estilo Vellum)',i:'book',fn:openBook},
-    {g:'Proyecto',t:'Importar Word, texto o Markdown',i:'download',fn:openImport},
+    {g:'Proyecto',t:'Importar Word, PDF o texto',i:'download',fn:openImport},
     {g:'Proyecto',t:'Imprimir el libro o la escena…',i:'download',k:'Ctrl P',fn:()=>openExport('pdf')},
     {g:'Proyecto',t:'Recorrido de la aplicación',i:'quill',fn:openTour},
     {g:'Proyecto',t:'Crear el proyecto de ejemplo',i:'book',fn:createExample},
