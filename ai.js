@@ -50,6 +50,7 @@ Cuando propongas un cambio de estilo, que sea mínimo y conserve el significado 
     correccion:'\n\nTAREA: solo corrección. Ortografía y tildes, puntuación, concordancia, régimen preposicional, leísmo/laísmo/loísmo, dequeísmo/queísmo, gerundios incorrectos, tipografía de diálogos (raya, comillas), mayúsculas, signos de apertura. NO propongas cambios de estilo.',
     estilo:'\n\nTAREA: solo edición de estilo. Repeticiones cercanas de palabras, muletillas, abuso de adverbios en -mente, cacofonías, frases pesadas o ambiguas, tópicos y frases hechas, anglicismos innecesarios, ritmo, claridad, explicar en lugar de mostrar. NO corrijas ortografía ni puntuación salvo que afecte al sentido.',
     ambas:'\n\nTAREA: corrección y edición de estilo. Primero lo que es error (ortografía, puntuación, gramática); después lo que es mejorable en estilo (repeticiones, muletillas, tópicos, ritmo, claridad).',
+    beta:'\n\nTAREA: lector beta y corrector de estilo, SIN cambiar el texto. Recibirás CONTEXTO DEL PROYECTO (escaleta, fichas, notas y escenas anteriores si están en la aplicación) y el TEXTO de una escena. Tu prioridad es la congruencia narrativa: incongruencias que rechinen, choques con el contexto o con escenas anteriores, cosas que desubiquen al lector, pasajes que no se entienden, revelaciones que llegan pronto o tarde y partes innecesarias. Después, errores de puntuación, sintaxis y gramática y problemas de estilo. Di también qué funciona, con tipo observacion, solo si es concreto. Nada de complacencia: si algo no funciona, dilo claramente y explica por qué y qué cambio sugerirías, sin reescribir el pasaje. Cada propuesta: original = fragmento EXACTO del TEXTO; reemplazo = cadena vacía SIEMPRE; tipo = coherencia u observacion; motivo = explicación concreta que cite el contexto o la escena anterior cuando choque con ellos. No inventes datos que el contexto no dé; si falta contexto para juzgar algo, dilo en el motivo.',
     coherencia:'\n\nTAREA: comprobar la coherencia. Recibirás FICHAS del autor (personajes, lugares, objetos) y el TEXTO de una escena. Señala solo contradicciones reales: datos del texto que chocan con una ficha (edad, aspecto, nombre, parentesco, lugar, objeto, hechos del pasado) y contradicciones internas del propio texto (por ejemplo, un personaje cambia de ropa o de lugar sin explicación). No señales nada que las fichas no digan ni inventes datos. Cada propuesta: original = fragmento EXACTO del TEXTO donde aparece la contradicción; reemplazo = cadena vacía; tipo = "coherencia"; motivo = qué dice la ficha (o el otro pasaje) y qué dice el texto. Si no hay contradicciones, devuelve una lista vacía.'
   };
   const notes=(styleNotes||'').trim();
@@ -127,6 +128,17 @@ function fichasContext(text,it){
   }
   return out;
 }
+function betaContext(it){
+  let out='',words=0;const cap=9000;
+  const add=(title,body)=>{const b=title+'\n'+body.trim()+'\n\n';const w=countWords(b);if(body.trim()&&words+w<=cap){out+=b;words+=w}};
+  for(const f of S.items.filter(x=>!x.trashed&&x.section==='fi'&&x.kind==='text')){
+    const fields=(f.fields||[]).filter(x=>(x.value||'').trim()).map(x=>'- '+x.label+': '+x.value.trim()).join('\n');
+    add('CONTEXTO ('+(f.title||'Sin título')+'):',[fields,plainOf(f.html||'')].filter(Boolean).join('\n'));
+  }
+  const ms=S.items.filter(x=>!x.trashed&&x.section==='ms'&&x.kind==='text'&&x.id!==it.id);
+  for(const x of ms){const t=plainOf(x.html||'');if(t.trim())add('ESCENA ANTERIOR O DEL PROYECTO ('+(x.title||'Sin título')+'):',t.slice(0,6000))}
+  return out;
+}
 function chunkParagraphs(paras,maxWords=2200){
   const chunks=[];let cur=[],w=0;
   for(const p of paras){
@@ -147,19 +159,23 @@ async function runReview(){
   const it=byId(S.sel);
   if(!it||!$('#ed')){A.msg='Abre una escena en la vista de texto para revisarla.';renderSide();return}
   await flushSave();
-  const paras=A.scope==='sel'&&A.mode!=='coherencia'&&A.selText.trim()?A.selText.replace(/\r/g,'').split(/\n+/).filter(t=>t.trim()):editorParagraphs();
+  const paras=A.scope==='sel'&&A.mode!=='coherencia'&&A.mode!=='beta'&&A.selText.trim()?A.selText.replace(/\r/g,'').split(/\n+/).filter(t=>t.trim()):editorParagraphs();
   if(!paras.length){A.msg='No hay texto que revisar.';renderSide();return}
   if(aiProv()==='gemini'&&!Pref.get('gok',false)){
     if(!await ask('Con la capa gratuita de Gemini, Google puede usar lo que envíes para mejorar sus productos (así lo indica su página de precios). Se enviará el texto que vas a revisar. No uses este motor con textos que no quieras compartir. ¿Continuar?','Continuar'))return;
     Pref.set('gok',true);
   }
   let pre='';
+  if(A.mode==='beta'){
+    const ctx=betaContext(it);
+    pre=(ctx?'CONTEXTO DEL PROYECTO:\n\n'+ctx:'(Sin escaleta ni fichas en la aplicación: revisa solo el texto.)\n\n')+'TEXTO DE LA ESCENA:\n\n';
+  }
   if(A.mode==='coherencia'){
     pre=fichasContext(paras.join('\n'),it);
     if(!pre){A.msg='No hay fichas con datos vinculadas o mencionadas en esta escena. Rellena las fichas de los personajes y lugares que aparecen.';renderSide();return}
     pre='FICHAS DEL AUTOR:\n\n'+pre+'TEXTO DE LA ESCENA:\n\n';
   }
-  const chunks=chunkParagraphs(paras,A.mode==='coherencia'?4500:2200);
+  const chunks=chunkParagraphs(paras,(A.mode==='coherencia'||A.mode==='beta')?4500:2200);
   A.busy=true;A.msg='';A.results=[];A.item=it.id;A.cost=0;A.ctl=new AbortController();
   renderSide();
   const sys=aiSystem(A.mode,S.p.styleNotes,protectedTerms());
@@ -242,12 +258,12 @@ function renderClaude(el){
   const selWords=countWords(A.selText);
   put(
     h('label',{class:'lb'},'Qué revisar'),
-    segs('mode',[['correccion','Corrección'],['estilo','Estilo'],['ambas','Ambas'],['coherencia','Coherencia con las fichas']]),
+    segs('mode',[['correccion','Corrección'],['estilo','Estilo'],['ambas','Ambas'],['coherencia','Coherencia con las fichas'],['beta','Lector beta']]),
     h('label',{class:'lb'},'Dónde'),
-    segs('scope',[['all','Toda la escena'],['sel','Selección'+(selWords?' ('+selWords+')':''),!selWords||A.mode==='coherencia']]),
-    A.mode==='coherencia'?h('p',{class:'hint'},'Compara la escena con las fichas de los personajes y lugares que aparecen en ella. Solo señala contradicciones; no cambia nada.'):null,
+    segs('scope',[['all','Toda la escena'],['sel','Selección'+(selWords?' ('+selWords+')':''),!selWords||A.mode==='coherencia'||A.mode==='beta']]),
+    A.mode==='coherencia'?h('p',{class:'hint'},'Compara la escena con las fichas de los personajes y lugares que aparecen en ella. Solo señala contradicciones; no cambia nada.'):A.mode==='beta'?h('p',{class:'hint'},'Lector beta: lee antes la escaleta, las fichas, las notas y las demás escenas que haya en la aplicación, y señala incongruencias, pasajes que no se entienden y errores, explicando el porqué. No cambia tu texto.'):null,
     A.busy?h('button',{class:'btn',style:'margin-top:10px;width:100%',onclick:()=>A.ctl&&A.ctl.abort()},'Cancelar')
-      :h('button',{class:'btn pri',style:'margin-top:10px;width:100%',onclick:runReview},'Revisar con '+PN),
+      :h('button',{class:'btn pri',style:'margin-top:10px;width:100%',onclick:runReview},A.mode==='beta'?'Lector beta con '+PN:'Revisar con '+PN),
     A.msg?h('p',{class:'aimsg',role:'status'},A.msg):null,
     A.cost>0?h('p',{class:'hint'},'Coste aproximado de esta revisión: '+(A.cost<0.01?'menos de 0,01':A.cost.toFixed(2).replace('.',','))+' $'):null,
     prov==='gemini'?h('p',{class:'hint'},'Capa gratuita de Gemini: sin coste, con límites de uso. Google puede usar lo que envíes para mejorar sus productos.'):null);
