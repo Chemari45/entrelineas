@@ -179,7 +179,7 @@ const Upd={
   },
   async click(){
     if(this.state==='new'){
-      try{await flushSave()}catch(e){}
+      try{await Promise.race([flushSave(),new Promise(r=>setTimeout(r,3000))])}catch(e){}
       toast('Actualizando…');
       try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
       try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
