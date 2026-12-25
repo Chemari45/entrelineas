@@ -78,39 +78,7 @@ lamp:`<svg class="art" viewBox="0 0 160 160" role="img" aria-label="Una lámpara
 <circle cx="66" cy="110" r="4" class="f-a"/>
 </svg>`,
 /* Ilustración principal del inicio */
-hero:`<svg class="art hero-art" viewBox="0 0 520 380" role="img" aria-label="Escritorio de escritor con libros, tintero, pluma y una vela, ante una ventana con luna">
-<path class="s-i f-t" d="M330 270V120a80 80 0 0 1 160 0v150z"/>
-<path class="s-i" d="M410 40v230M330 158h160"/>
-<path class="f-g" d="M452 72a22 22 0 1 0 14 38 17 17 0 0 1-14-38z"/>
-<path class="f-g" d="M360 70l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6zM380 126l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2zM440 140l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/>
-<g>
-<rect class="s-i f-p" x="28" y="102" width="250" height="8" rx="2"/>
-<rect class="s-i f-a" x="40" y="48" width="20" height="54" rx="2"/><rect class="s-i f-g" x="62" y="58" width="16" height="44" rx="2"/>
-<rect class="s-i f-i" x="80" y="42" width="22" height="60" rx="2"/><rect class="s-i f-t" x="104" y="56" width="18" height="46" rx="2"/>
-<g transform="rotate(12 138 102)"><rect class="s-i f-a" x="128" y="52" width="20" height="50" rx="2"/></g>
-<rect class="s-i f-g" x="172" y="50" width="22" height="52" rx="2"/><rect class="s-i f-i" x="196" y="60" width="18" height="42" rx="2"/>
-<rect class="s-i f-t" x="216" y="46" width="22" height="56" rx="2"/><rect class="s-i f-a" x="240" y="62" width="16" height="40" rx="2"/>
-<path class="s-g" d="M44 62h12M44 90h12M84 52h14M84 92h14M176 60h14M220 56h14"/>
-</g>
-<path class="s-i f-p" d="M28 178h250v8H28z"/>
-<g><rect class="s-i f-g" x="40" y="132" width="22" height="46" rx="2"/><rect class="s-i f-a" x="64" y="140" width="18" height="38" rx="2"/><rect class="s-i f-i" x="84" y="128" width="24" height="50" rx="2"/>
-<g transform="rotate(-12 124 178)"><rect class="s-i f-a" x="112" y="138" width="20" height="40" rx="2"/></g></g>
-<rect class="f-d" x="0" y="290" width="520" height="90"/>
-<path class="s-i" d="M0 290h520"/>
-<path class="s-d" d="M0 318h520M0 346h520" opacity=".5"/>
-<g><rect class="s-i f-a" x="60" y="262" width="150" height="28" rx="4"/><rect class="f-p" x="70" y="269" width="132" height="14" rx="2"/>
-<rect class="s-i f-g" x="72" y="236" width="128" height="26" rx="4"/><rect class="f-p" x="82" y="242" width="108" height="14" rx="2"/>
-<rect class="s-i f-i" x="66" y="212" width="136" height="24" rx="4"/><rect class="f-g" x="80" y="212" width="4" height="24"/><rect class="f-g" x="150" y="212" width="4" height="24"/></g>
-<rect class="s-i f-t" x="176" y="170" width="22" height="42" rx="3"/>
-<path class="f-g" d="M187 140c-7 8-7 14-4 18 2 2 8 2 8 0 3-4 2-10-4-18z"/>
-<path class="s-i" d="M187 158v12"/>
-<path class="s-i f-p" d="M232 290c34-14 76-14 100 0 24-14 66-14 100 0v-22c-34-14-76-14-100 0-24-14-66-14-100 0z" transform="translate(-6 0)"/>
-<path class="s-m" d="M244 276c22-7 46-7 68 0M244 286c22-7 46-7 68 0M356 276c22-7 46-7 68 0" transform="translate(-6 -8)"/>
-<path class="s-i f-a" d="M436 262h52l6 8v16q0 6-6 6h-52q-6 0-6-6v-16z"/>
-<rect class="s-i f-i" x="452" y="248" width="20" height="14" rx="3"/>
-<path class="s-i f-g" d="M458 250C454 220 466 180 506 150c-2 36-14 72-42 100z"/>
-<path class="s-i" d="M460 248c8-34 22-64 46-98"/>
-</svg>`,
+hero:'<img class="portada" src="portada.svg" alt="Libro abierto: comienzo del Quijote manuscrito y grabado de Don Quijote y Sancho">',
 /* Adornos */
 fleuron:`<svg class="orn" viewBox="0 0 160 18" aria-hidden="true"><path class="s-g" d="M2 9h58M100 9h58"/><circle class="f-g" cx="66" cy="9" r="1.6"/><circle class="f-g" cx="94" cy="9" r="1.6"/><path class="f-g" d="M80 9c-4-7-11-7-15-3 4 4 10 4 15 3zM80 9c4-7 11-7 15-3-4 4-10 4-15 3zM80 9c-4 7-11 7-15 3 4-4 10-4 15-3zM80 9c4 7 11 7 15 3-4-4-10-4-15-3z"/><circle class="f-a" cx="80" cy="9" r="2.4"/></svg>`,
 rule:`<svg class="orn rule" viewBox="0 0 200 10" aria-hidden="true"><path class="s-g" d="M0 5h82M118 5h82"/><path class="f-g" d="M100 0l5 5-5 5-5-5z"/></svg>`,
@@ -132,13 +100,32 @@ const QUOTES=[
   ['El que lee mucho y anda mucho, ve mucho y sabe mucho.','Cervantes, Don Quijote'],
   ['Donde una puerta se cierra, otra se abre.','Cervantes, Don Quijote'],
   ['Cada uno es hijo de sus obras.','Cervantes, Don Quijote'],
+  ['En un lugar de la Mancha, de cuyo nombre no quiero acordarme…','Cervantes, Don Quijote'],
+  ['La libertad, Sancho, es uno de los más preciosos dones que a los hombres dieron los cielos.','Cervantes, Don Quijote'],
   ['Podrá no haber poetas; pero siempre habrá poesía.','Bécquer, Rimas'],
   ['Caminante, no hay camino, se hace camino al andar.','Machado, Proverbios y cantares'],
   ['Polvo serán, mas polvo enamorado.','Quevedo'],
+  ['Vivo sin vivir en mí, y tan alta vida espero, que muero porque no muero.','Santa Teresa de Jesús'],
+  ['Nuestras vidas son los ríos que van a dar en la mar, que es el morir.','Jorge Manrique, Coplas'],
+  ['Con diez cañones por banda, viento en popa, a toda vela, no corta el mar, sino vuela, un velero bergantín.','Espronceda, Canción del pirata'],
+  ['¿Qué es la vida? Un frenesí. ¿Qué es la vida? Una ilusión, una sombra, una ficción.','Calderón de la Barca, La vida es sueño'],
+  ['Fuenteovejuna, señor, no te la han dado a guardar.','Lope de Vega, Fuenteovejuna'],
+  ['El amor es un no sé qué que viene no sé de dónde y mata no sé cómo.','Lope de Vega'],
+  ['Verde que te quiero verde. Verde viento. Verdes ramas.','Lorca, Romance sonámbulo'],
+  ['La poesía es el eco de la melodía del universo en el corazón de los humanos.','Tagore'],
+  ['No hay libro tan malo que no tenga algo bueno.','Cervantes, Don Quijote'],
+  ['El sueño es el alivio de las miserias para los que las sufren despiertos.','Cervantes, Don Quijote'],
+  ['Más vale una palabra a tiempo que cien a destiempo.','Cervantes, Don Quijote'],
+  ['La verdad adelgaza y no quiebra, y siempre anda sobre la mentira como el aceite sobre el agua.','Cervantes, Don Quijote'],
+  ['Todo pasa y todo queda, pero lo nuestro es pasar, pasar haciendo caminos, caminos sobre la mar.','Machado, Proverbios y cantares'],
+  ['Juventud, divino tesoro, ¡ya te vas para no volver!','Rubén Darío, Canción de otoño en primavera'],
+  ['Cultivo una rosa blanca en junio como en enero para el amigo sincero que me da su mano franca.','José Martí, Versos sencillos'],
 ];
 function quoteOfDay(){
-  const d=new Date();const n=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
-  return QUOTES[n%QUOTES.length];
+  let last=-1;try{last=+localStorage.getItem('el-quote')||-1}catch(e){}
+  let n;do{n=Math.floor(Math.random()*QUOTES.length)}while(QUOTES.length>1&&n===last);
+  try{localStorage.setItem('el-quote',n)}catch(e){}
+  return QUOTES[n];
 }
 function quoteBlock(){
   const [t,a]=quoteOfDay();
