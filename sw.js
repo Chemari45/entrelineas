@@ -1,4 +1,4 @@
-const CACHE='entrelineas-v16';
+const CACHE='entrelineas-v17';
 const FILES=['./','index.html','app.css','core.js','art.js','binder.js','editor.js','sheets.js','boards.js','views.js','export.js','book.js','safety.js','import.js','lint.js','write.js','story.js','demo.js','sync.js','ai.js','palette.js','main.js','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
