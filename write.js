@@ -151,11 +151,15 @@ const Dict={
   ok:!!SR,on:false,rec:null,interim:'',
   fix(t){
     let s=' '+t.trim()+' ';
-    const R=[[/ punto y aparte /gi,'.\n'],[/ punto y seguido /gi,'. '],[/ punto y coma /gi,'; '],[/ dos puntos /gi,': '],[/ puntos suspensivos /gi,'… '],
-      [/ nuevo párrafo /gi,'\n'],[/ nueva línea /gi,'\n'],[/ abrir interrogación /gi,' ¿'],[/ cerrar interrogación /gi,'? '],[/ abrir exclamación /gi,' ¡'],[/ cerrar exclamación /gi,'! '],
-      [/ abrir comillas /gi,' «'],[/ cerrar comillas /gi,'» '],[/ guion largo /gi,' — '],[/ coma /gi,', '],[/ punto /gi,'. ']];
+    const R=[[/(?<=\s)punto baja de línea(?=[\s.,;:!?…»”)\n])/gi,'.\n'],[/(?<=\s)punto y aparte(?=[\s.,;:!?…»”)\n])/gi,'.\n\n'],[/(?<=\s)punto y seguido(?=[\s.,;:!?…»”)\n])/gi,'. '],[/(?<=\s)punto y coma(?=[\s.,;:!?…»”)\n])/gi,'; '],[/(?<=\s)dos puntos(?=[\s.,;:!?…»”)\n])/gi,': '],[/(?<=\s)puntos suspensivos(?=[\s.,;:!?…»”)\n])/gi,'… '],
+      [/(?<=\s)gu[ií]on de diálogo(?=[\s.,;:!?…»”)\n])/gi,'\n—'],[/(?<=\s)gu[ií]on largo(?=[\s.,;:!?…»”)\n])/gi,' — '],[/(?<=\s)nuevo párrafo(?=[\s.,;:!?…»”)\n])/gi,'\n\n'],[/(?<=\s)baja de línea(?=[\s.,;:!?…»”)\n])/gi,'\n'],[/(?<=\s)nueva línea(?=[\s.,;:!?…»”)\n])/gi,'\n'],
+      [/(?<=\s)abrir interrogación(?=[\s.,;:!?…»”)\n])/gi,' ¿'],[/(?<=\s)cerrar interrogación(?=[\s.,;:!?…»”)\n])/gi,'? '],[/(?<=\s)abrir exclamación(?=[\s.,;:!?…»”)\n])/gi,' ¡'],[/(?<=\s)cerrar exclamación(?=[\s.,;:!?…»”)\n])/gi,'! '],
+      [/(?<=\s)abrir comillas latinas(?=[\s.,;:!?…»”)\n])/gi,' «'],[/(?<=\s)cerrar comillas latinas(?=[\s.,;:!?…»”)\n])/gi,'» '],[/(?<=\s)abrir comillas inglesas(?=[\s.,;:!?…»”)\n])/gi,' “'],[/(?<=\s)cerrar comillas inglesas(?=[\s.,;:!?…»”)\n])/gi,'” '],
+      [/(?<=\s)abrir comillas(?=[\s.,;:!?…»”)\n])/gi,' «'],[/(?<=\s)cerrar comillas(?=[\s.,;:!?…»”)\n])/gi,'» '],[/(?<=\s)abrir paréntesis(?=[\s.,;:!?…»”)\n])/gi,' ('],[/(?<=\s)cerrar paréntesis(?=[\s.,;:!?…»”)\n])/gi,') '],[/(?<=\s)paréntesis(?=[\s.,;:!?…»”)\n])/gi,' ('],
+      [/(?<=\s)mayúscula(?=[\s.,;:!?…»”)\n])/gi,'\u0001'],[/(?<=\s)espacio(?=[\s.,;:!?…»”)\n])/gi,'  '],[/(?<=\s)coma(?=[\s.,;:!?…»”)\n])/gi,', '],[/(?<=\s)punto(?=[\s.,;:!?…»”)\n])/gi,'. ']];
     if(Pref.get('dictPunct',true))for(const [a,b] of R)s=s.replace(a,b);
-    return s.replace(/ +([,.;:!?…»])/g,'$1').replace(/([¿¡«]) +/g,'$1').replace(/ *\n */g,'\n').replace(/^ +/,'');
+    s=s.replace(/\u0001\s*(\p{L})/gu,(m,b)=>' '+b.toUpperCase());
+    return s.replace(/ +([,.;:!?…»”)])/g,'$1').replace(/([¿¡«“(]) +/g,'$1').replace(/ *\n */g,'\n').replace(/\n\n—/g,'\n—').replace(/^ +/,'');
   },
   insert(raw){
     const ed=$('#ed');if(!ed)return;restoreCaret();
@@ -166,7 +170,7 @@ const Dict={
     const startCap=!pre.trim()||/[.!?…]\s*$/.test(pre)||/[.!?…]\s*$/.test(pre.trimEnd());
     if(pre&&!/\s$/.test(pre)&&!/^[,.;:!?…»]/.test(t)&&!/[¿¡«—]$/.test(pre))t=' '+t;
     if(startCap)t=t.replace(/^(\s*)(\p{L})/u,(m,a,b)=>a+b.toUpperCase());
-    t=t.replace(/([.!?…]\s+|\n)(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+    t=t.replace(/([.!?…]\s+|\n—?|\n[¿¡«“])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
     t.split('\n').forEach((ln,i)=>{if(i>0)document.execCommand('insertParagraph');if(ln)document.execCommand('insertText',false,ln)});
   },
   async start(){
