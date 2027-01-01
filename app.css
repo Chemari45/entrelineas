@@ -651,3 +651,58 @@ body{background:radial-gradient(900px 520px at 78% -10%,rgba(232,163,61,.22),tra
 /* portada Quijote */
 .portada{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 34px -14px rgba(0,0,0,.55)}
 @media (max-width:999px){.hhero .hero-art{display:none}.hhero .portada{max-height:240px;object-fit:cover;object-position:center 30%}}
+
+/* Diseño 1 · Máquina de escribir vintage: papel marfil, tinta negra, rojo sello */
+:root,:root[data-theme=light],:root[data-theme=sepia],:root[data-theme=dark]{
+  --mono:"Courier New",Courier,"Lucida Console",monospace;
+  --bg:#efe6d0;--paper:#fbf5e6;--panel:#f6eeda;--side:#eadfc6;--ink:#211d16;--muted:#6d6250;--line:#cdbd9c;--sel:#e6d7b8;
+  --accent:#a83226;--accent-ink:#fff7e8;--gold:#8a6d3b;--bad:#a83226;--good:#3f6b35;--warn:#8a5a12;
+  --art-ink:#2a251c;--art-tint:#f1e6cb;--art-desk:#d9c69c;
+  --sh1:0 1px 2px rgba(74,58,32,.14),0 1px 1px rgba(74,58,32,.08);--sh2:0 2px 4px rgba(74,58,32,.12),0 18px 36px -18px rgba(74,58,32,.45);
+  color-scheme:light;
+}
+body{background:radial-gradient(900px 520px at 80% -10%,rgba(255,252,240,.9),transparent 60%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(120,96,58,.05) 27px 28px),var(--bg)}
+h1,h2,.hbrand h1,.hmain h2,.pname,.itTitle,.cv-t,.bpn,.sdh h2,.empty-art h2{font-family:var(--mono);letter-spacing:-.02em}
+.btn{background:var(--paper);border:1.5px solid #4a4234;border-radius:3px;box-shadow:2px 2px 0 rgba(74,66,52,.35);font-family:var(--mono)}
+.btn:hover{border-color:var(--accent);box-shadow:2px 2px 0 rgba(168,50,38,.4)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:#7e241b;box-shadow:3px 3px 0 rgba(74,35,25,.45)}
+.ib{border-radius:3px}.ib.acc{background:var(--accent);color:#fff7e8;border:1.5px solid #7e241b;box-shadow:2px 2px 0 rgba(74,35,25,.4)}
+.ib.acc:hover{background:#932b20}
+.top{background:var(--panel);border-bottom:2px solid #4a4234;box-shadow:0 1px 0 var(--line)}
+.seg{background:transparent;border:1.5px solid #4a4234;border-radius:3px}
+.seg button{font-family:var(--mono);border-radius:2px}
+.seg button.on{background:var(--paper);color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.srch{background:var(--paper);border:1.5px solid #4a4234;border-radius:3px}
+#home{background:transparent}
+.hhero{background:linear-gradient(180deg,#f8f0da,#efe3c6);border-right:2px dashed #b7a37c}
+.hbrand h1{color:var(--ink);border-bottom:3px double #4a4234;padding-bottom:6px}
+.hbrand p{color:var(--accent);font-family:var(--mono);font-style:normal;text-transform:uppercase;letter-spacing:.14em;font-size:12.5px}
+.qd{background:var(--paper);border:1.5px solid #c9b78f;border-left:22px solid transparent;border-radius:2px;padding:18px 18px 16px 8px;box-shadow:var(--sh1);position:relative;
+  background-image:radial-gradient(circle at 11px 18px,#efe6d0 4.5px,#c9b78f 5px,transparent 6px),radial-gradient(circle at 11px 52px,#efe6d0 4.5px,#c9b78f 5px,transparent 6px),radial-gradient(circle at 11px 86px,#efe6d0 4.5px,#c9b78f 5px,transparent 6px);background-repeat:no-repeat}
+.qd::before{content:"— CITA DEL DÍA —";display:block;font:700 12px var(--mono);letter-spacing:.18em;color:var(--accent);margin-bottom:8px}
+.qd p{font-family:var(--mono);font-style:normal;font-size:17.5px}
+.qd footer{font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.qd::after{content:"ENTRELÍNEAS ✳";position:absolute;right:10px;bottom:8px;font:700 10px var(--mono);letter-spacing:.12em;color:var(--accent);border:2px solid var(--accent);border-radius:50%;width:62px;height:62px;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-9deg);opacity:.75;padding:6px}
+.hmain h2{color:var(--ink);text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid #4a4234;padding-bottom:6px}
+.hsub{font-family:var(--mono)}
+.cover{border-radius:2px;color:var(--ink);background:linear-gradient(180deg,#fbf5e6,#f1e4c6);border:1.5px solid #b7a37c;box-shadow:inset 8px 0 0 rgba(168,50,38,.14),inset 9px 0 0 #c9b78f,var(--sh1)}
+.cv-frame{border:1.5px solid #8a7a58;outline:1px dashed rgba(138,122,88,.6);border-radius:2px}
+.cv-t{font-size:clamp(15px,1.6vw,20px)}
+.cv-a{font-family:var(--mono);font-style:normal;text-transform:uppercase;letter-spacing:.1em;font-size:11.5px;color:var(--accent)}
+.cover .s-g{stroke:var(--accent)}.cover .f-g{fill:var(--accent)}
+.pbook .meta small{font-family:var(--mono);font-size:12px}
+.pnew{border:2px dashed var(--accent);border-radius:2px;color:var(--accent);background:rgba(251,245,230,.6);font-family:var(--mono)}
+.bcover,.frow,.card,.fcard,.pcard2,.snap{background:var(--paper);border:1.5px solid #c9b78f;border-radius:2px;box-shadow:var(--sh1)}
+.card::before{background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),var(--accent)}
+.row.sel{background:var(--paper);box-shadow:inset 3px 0 0 var(--accent),var(--sh1)}
+.binder,.side{background:var(--side)}
+.center{background-color:transparent}
+.fld{background:var(--paper);border:1.5px solid #b7a37c;border-radius:2px}
+.fld:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(168,50,38,.15)}
+.bar{background:var(--panel);border-top:2px solid #4a4234}
+.prog i,.bpr i{background:repeating-linear-gradient(90deg,var(--accent) 0 7px,transparent 7px 10px)}
+.upd{border:1.5px solid #4a4234;background:var(--paper);border-radius:3px;font-family:var(--mono);box-shadow:2px 2px 0 rgba(74,66,52,.35)}
+.upd.new{border-color:var(--accent);color:var(--accent)}
+.portada{border:1.5px solid #b7a37c;border-radius:2px;box-shadow:var(--sh2)}
+@media (max-width:640px){.upd .ut{display:inline}.upd{padding:4px 9px}.hbrand h1{font-size:27px}.qd{max-width:100%}.qd p{font-size:16px;padding-right:54px}}
+html,body{overflow-x:hidden}

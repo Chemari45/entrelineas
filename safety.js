@@ -163,7 +163,7 @@ const Upd={
   },
   paint(b){
     b.className='upd '+this.state;
-    const t={ok:'Al día',new:'Actualizar',unk:'Sin comprobar'}[this.state];
+    const t={ok:'Al día · '+BUILD,new:'Actualizar · '+BUILD,unk:'Sin comprobar · '+BUILD}[this.state];
     b.querySelector('.ut').textContent=t;
     const tip={ok:'Tienes la última versión ('+VERSION+'). Pulsa para volver a comprobar.',new:'Hay una versión nueva. Pulsa para instalarla (se recarga la página; tu trabajo se guarda antes).',unk:'No se pudo comprobar (¿sin conexión?). Pulsa para reintentar.'}[this.state];
     b.title=tip;b.setAttribute('aria-label',tip);
